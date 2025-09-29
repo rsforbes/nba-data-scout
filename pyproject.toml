@@ -1,0 +1,26 @@
+[project]
+name = "nba-data-scout"
+version = "0.1.0"
+description = "Intelligent web crawler that identifies NBA.com data sources of interest for incorporation into open source programmatic libraries."
+authors = [
+    {name = "Randy Forbes"}
+]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+]
+
+[dependency-groups]
+dev = [
+    "pylint (>=3.3.8,<4.0.0)",
+    "black (>=25.9.0,<26.0.0)",
+    "flake8 (>=7.3.0,<8.0.0)",
+    "pytest (>=8.4.2,<9.0.0)",
+    "isort (>=6.0.1,<7.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
