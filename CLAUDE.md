@@ -68,9 +68,20 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Dataclasses with obvious fields
 - Format: Use Google-style docstrings with Args, Returns, Raises sections when needed
 
+**Git Guidelines**:
+- Keep commits clean and focused - one logical change per commit
+- Stage only related files together
+- Follow conventional commits format (see docs/contributing.md)
+
 ## Current State
 
-Project is in early setup phase:
-- Architecture and contributing docs complete
-- No implementation code yet (only `src/nba_data_scout/__init__.py` exists)
-- Ready to begin implementation
+**Completed:**
+- ✅ Layer 1: Event Infrastructure
+  - Event dataclass (immutable, frozen, UTC timestamps)
+  - EventBus (pub/sub, swappable for Redis/Kafka)
+  - EventLog (append-only storage, replay, JSONL export)
+  - 24 unit tests, 100% coverage, 10/10 pylint score
+
+**Next Steps:**
+- Layer 2: Discovery Engines (Playwright, BeautifulSoup)
+- Layer 3: Content Inspectors (HTML, Next.js, JavaScript)

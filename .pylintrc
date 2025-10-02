@@ -1,11 +1,17 @@
 [MAIN]
 ignore=.venv,venv,build,dist
 jobs=0
+init-hook='import sys; sys.path.append("src")'
 
 [MESSAGES CONTROL]
 disable=
     too-few-public-methods,  # Allow single-method classes, dataclasses, etc.
     fixme,  # Allow TODO/FIXME comments during development
+    missing-module-docstring,  # Module docstrings not required (code is self-documenting)
+    missing-function-docstring,  # Test function names are self-documenting
+    unnecessary-lambda,  # Lambdas are fine for simple callbacks
+    use-implicit-booleaness-not-comparison,  # Explicit comparisons are clearer
+    import-outside-toplevel,  # Allow imports in test functions
 
 [FORMAT]
 max-line-length=88

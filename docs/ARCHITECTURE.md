@@ -107,41 +107,56 @@ All events are:
 {"timestamp": "2025-10-01T10:00:03Z", "type": "crawl.completed", "data": {"url": "nba.com"}}
 ```
 
-#### Event Log
+#### Event Infrastructure Components
 
-The event log is an **append-only record of facts** that happen during discovery. Events are immutable. Components publish events (facts) and subscribe to events they care about. No persistent state management - components rebuild state from events on startup if needed.
+The event infrastructure consists of three core components with separated concerns:
 
-**Default Format**: [JSON Lines](https://jsonlines.org/) text format `.jsonl`.
+**1. Event (Immutable Data)**
+```python
+@dataclass(frozen=True)
+class Event:
+    timestamp: datetime  # UTC timezone-aware
+    event_type: str      # e.g., 'crawl.started', 'link.discovered'
+    data: Dict[str, Any] # Event-specific data
+```
 
-**Example Implementation:**
+**2. EventBus (Pub/Sub)**
+
+Handles event publishing and subscriptions. Decoupled from storage to allow swapping implementations (in-memory, Redis Pub/Sub, Kafka).
 
 ```python
-@dataclass
-class Event:
-    timestamp: datetime
-    event_type: str
-    data: Dict[str, Any]
-
-class EventLog:
+class EventBus:
     def __init__(self):
-        self._events: List[Event] = []
-        self._subscribers: Dict[str, List[Callable]] = defaultdict(list)
+        self._subscribers: Dict[str, List[Callable[[Event], None]]] = defaultdict(list)
 
-    def append(self, event_type: str, data: dict):
-        """Append event and notify subscribers"""
-        event = Event(datetime.utcnow(), event_type, data)
-        self._events.append(event)
-
-        # Notify subscribers
-        for handler in self._subscribers.get(event_type, []):
-            handler(event)
-
-    def subscribe(self, event_type: str, handler: Callable):
-        """Subscribe to future events"""
+    def subscribe(self, event_type: str, handler: Callable[[Event], None]):
+        """Subscribe to future events of a specific type"""
         self._subscribers[event_type].append(handler)
 
-    def replay(self, event_types: Optional[List[str]] = None):
-        """Replay historical events"""
+    def publish(self, event: Event):
+        """Publish event to all subscribers"""
+        for handler in self._subscribers.get(event.event_type, []):
+            handler(event)
+```
+
+**3. EventLog (Append-Only Storage)**
+
+Stores events and provides replay/export capabilities. Delegates pub/sub to EventBus.
+
+```python
+class EventLog:
+    def __init__(self, event_bus: EventBus):
+        self._events: List[Event] = []
+        self._event_bus = event_bus
+
+    def append(self, event_type: str, data: dict):
+        """Append event to log and publish via EventBus"""
+        event = Event(datetime.now(timezone.utc), event_type, data)
+        self._events.append(event)
+        self._event_bus.publish(event)
+
+    def replay(self, event_types: Optional[List[str]] = None) -> Generator[Event, None, None]:
+        """Replay historical events, optionally filtered by type"""
         for event in self._events:
             if event_types is None or event.event_type in event_types:
                 yield event
@@ -150,6 +165,39 @@ class EventLog:
         """Export to JSONL format"""
         # ... export logic
 ```
+
+**Benefits of Separation:**
+- EventBus can be swapped (in-memory → Redis → Kafka) without changing EventLog
+- EventLog focuses on storage, replay, and export
+- EventBus focuses on real-time notifications
+- Easier to test each component independently
+
+**Hybrid Pattern: Event Sourcing + Pub/Sub**
+
+This architecture combines two complementary patterns:
+
+1. **EventLog (Event Sourcing)** - Durable append-only storage
+   - Complete history of all events
+   - Replay events for debugging/analysis
+   - Rebuild state from events after crashes
+   - Export to JSONL for archival
+
+2. **EventBus (Pub/Sub)** - Real-time notifications
+   - Immediate event delivery to subscribers
+   - Avoids polling - components react instantly
+   - Decoupled - subscribers don't know about publishers
+   - Swappable implementations (in-memory, Redis, Kafka)
+
+**Why Both?**
+- **Real-time processing** - Components react immediately via pub/sub
+- **Historical analysis** - Query past events from the log
+- **Crash recovery** - Replay events to rebuild state
+- **Debugging** - Reproduce issues by replaying event sequences
+- **Audit trail** - Immutable record of all actions
+
+This pattern is used by Apache Kafka (streaming + log), AWS EventBridge (pub/sub + archives), and Apache Pulsar (messaging + storage).
+
+**Default Format**: [JSON Lines](https://jsonlines.org/) text format `.jsonl`.
 ### Layer 2: Discovery
 
 #### Discovery Engines
@@ -234,9 +282,9 @@ Extracts links from HTML elements including `<a href="">`, `<script src="">`, an
 class HTMLLinkInspector:
     """Subscribes to dom.loaded, publishes link.discovered events"""
 
-    def __init__(self, event_log: EventLog):
+    def __init__(self, event_log: EventLog, event_bus: EventBus):
         self.log = event_log
-        self.log.subscribe('dom.loaded', self.on_dom_loaded)
+        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         """Extract links from HTML"""
@@ -267,9 +315,9 @@ Extracts `__NEXT_DATA__` from Next.js pages and recursively walks the JSON struc
 class NextDataInspector:
     """Subscribes to dom.loaded, extracts __NEXT_DATA__"""
 
-    def __init__(self, event_log: EventLog):
+    def __init__(self, event_log: EventLog, event_bus: EventBus):
         self.log = event_log
-        self.log.subscribe('dom.loaded', self.on_dom_loaded)
+        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         html = event.data['html']
@@ -306,9 +354,9 @@ Extracts API endpoints from JavaScript code using pattern matching.
 class JavaScriptInspector:
     """Subscribes to dom.loaded, extracts API endpoints from JavaScript"""
 
-    def __init__(self, event_log: EventLog):
+    def __init__(self, event_log: EventLog, event_bus: EventBus):
         self.log = event_log
-        self.log.subscribe('dom.loaded', self.on_dom_loaded)
+        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         html = event.data['html']
@@ -370,13 +418,13 @@ Discovered:
 class URLFilter:
     """Subscribes to link.discovered, publishes url.accepted or url.filtered"""
 
-    def __init__(self, event_log: EventLog, config: ScoutConfig):
+    def __init__(self, event_log: EventLog, event_bus: EventBus, config: ScoutConfig):
         self.log = event_log
         self.config = config
         self.patterns_seen: Dict[str, str] = {}  # pattern -> example_url
 
         # Subscribe to link discovery events
-        self.log.subscribe('link.discovered', self.on_link_discovered)
+        event_bus.subscribe('link.discovered', self.on_link_discovered)
 
     def on_link_discovered(self, event: Event):
         """Filter discovered URLs"""
@@ -472,15 +520,15 @@ class CatalogEntry:
 class Catalog:
     """Subscribes to discovery events, builds structured index"""
 
-    def __init__(self, event_log: EventLog):
+    def __init__(self, event_log: EventLog, event_bus: EventBus):
         self.log = event_log
         self.entries: List[CatalogEntry] = []
         self.url_to_entry: Dict[str, CatalogEntry] = {}
 
         # Subscribe to relevant events
-        self.log.subscribe('link.discovered', self.on_link_discovered)
-        self.log.subscribe('network.responded', self.on_network_responded)
-        self.log.subscribe('url.accepted', self.on_url_accepted)
+        event_bus.subscribe('link.discovered', self.on_link_discovered)
+        event_bus.subscribe('network.responded', self.on_network_responded)
+        event_bus.subscribe('url.accepted', self.on_url_accepted)
 
     def on_link_discovered(self, event: Event):
         """Add new catalog entry"""
@@ -533,19 +581,20 @@ Scout initializes, coordinates, and wires all components together via the EventL
 ```python
 class Scout:
     def __init__(self, config: ScoutConfig):
-        # Create event log
-        self.log = EventLog()
+        # Create event infrastructure
+        self.bus = EventBus()
+        self.log = EventLog(self.bus)
 
         # Initialize engine
         self.engine = PlaywrightEngine(event_log=self.log)
 
         # Initialize inspectors as consumers
-        self.html_inspector = HTMLLinkInspector(event_log=self.log)
-        self.nextdata_inspector = NextDataInspector(event_log=self.log)
+        self.html_inspector = HTMLLinkInspector(self.log, self.bus)
+        self.nextdata_inspector = NextDataInspector(self.log, self.bus)
 
         # Initialize other consumers
-        self.catalog = Catalog(event_log=self.log)
-        self.url_filter = URLFilter(event_log=self.log, config=config)
+        self.catalog = Catalog(self.log, self.bus)
+        self.url_filter = URLFilter(self.log, self.bus, config)
 
     async def discover(self, seed_urls: List[str]):
         """Start discovery"""
@@ -585,14 +634,14 @@ Crawl Queue Management coordinates the overall crawling process, managing which 
 class CrawlQueue:
     """Manages URL queue and depth tracking"""
 
-    def __init__(self, event_log: EventLog, max_depth: int = 2):
+    def __init__(self, event_log: EventLog, event_bus: EventBus, max_depth: int = 2):
         self.log = event_log
         self.max_depth = max_depth
         self.queue: List[Tuple[str, int]] = []  # (url, depth)
         self.visited: Set[str] = set()
 
         # Subscribe to url.accepted events
-        self.log.subscribe('url.accepted', self.on_url_accepted)
+        event_bus.subscribe('url.accepted', self.on_url_accepted)
 
     def on_url_accepted(self, event: Event):
         """Add accepted URL to queue if within depth limit"""
@@ -693,8 +742,7 @@ Progress monitoring builds on the event log to provide real-time visibility into
 class ProgressMonitor:
     """Real-time progress monitoring via event subscription"""
 
-    def __init__(self, event_log: EventLog):
-        self.log = event_log
+    def __init__(self, event_bus: EventBus):
         self.stats = {
             'discovered': 0,
             'crawled': 0,
@@ -703,10 +751,10 @@ class ProgressMonitor:
         }
 
         # Subscribe to key events
-        self.log.subscribe('link.discovered', lambda e: self.increment('discovered'))
-        self.log.subscribe('crawl.completed', lambda e: self.increment('crawled'))
-        self.log.subscribe('url.filtered', lambda e: self.increment('filtered'))
-        self.log.subscribe('crawl.failed', lambda e: self.increment('errors'))
+        event_bus.subscribe('link.discovered', lambda e: self.increment('discovered'))
+        event_bus.subscribe('crawl.completed', lambda e: self.increment('crawled'))
+        event_bus.subscribe('url.filtered', lambda e: self.increment('filtered'))
+        event_bus.subscribe('crawl.failed', lambda e: self.increment('errors'))
 
     def increment(self, key: str):
         self.stats[key] += 1
@@ -720,7 +768,7 @@ class ProgressMonitor:
               f"{self.stats['errors']} errors")
 
 # Usage
-monitor = ProgressMonitor(event_log)
+monitor = ProgressMonitor(event_bus)
 await scout.discover(['https://nba.com'])
 
 # Output (real-time):
