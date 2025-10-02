@@ -58,6 +58,9 @@ For detailed information about commit types and guidelines, see [docs/COMMITS.md
 - **Linter:** Pylint + Flake8
 - **Import sorting:** isort
 - **Python version:** 3.13+
+- **Public APIs:** All methods should be public (testable) unless truly internal
+- **Type hints:** Required for all function signatures
+- **Docstrings:** Required for public APIs
 
 ## Pull Request Process
 
@@ -66,6 +69,10 @@ For detailed information about commit types and guidelines, see [docs/COMMITS.md
 3. Ensure all tests pass
 4. Follow conventional commit format for all commits
 5. Open a pull request with a clear description of changes
+
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete technical architecture, design patterns, and event-driven architecture details.
 
 ## Questions?
 
