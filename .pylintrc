@@ -1,0 +1,15 @@
+[MAIN]
+ignore=.venv,venv,build,dist
+jobs=0
+
+[MESSAGES CONTROL]
+disable=
+    too-few-public-methods,  # Allow single-method classes, dataclasses, etc.
+    fixme,  # Allow TODO/FIXME comments during development
+
+[FORMAT]
+max-line-length=88
+
+[DESIGN]
+max-attributes=10
+max-args=8
