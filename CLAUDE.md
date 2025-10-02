@@ -75,7 +75,13 @@ See `docs/architecture.md` for detailed architecture documentation.
 
 ## Current State
 
-Project is in early setup phase:
-- Architecture and contributing docs complete
-- No implementation code yet (only `src/nba_data_scout/__init__.py` exists)
-- Ready to begin implementation
+**Completed:**
+- ✅ Layer 1: Event Infrastructure
+  - Event dataclass (immutable, frozen, UTC timestamps)
+  - EventBus (pub/sub, swappable for Redis/Kafka)
+  - EventLog (append-only storage, replay, JSONL export)
+  - 24 unit tests, 100% coverage, 10/10 pylint score
+
+**Next Steps:**
+- Layer 2: Discovery Engines (Playwright, BeautifulSoup)
+- Layer 3: Content Inspectors (HTML, Next.js, JavaScript)
