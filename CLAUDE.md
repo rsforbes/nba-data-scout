@@ -1,0 +1,76 @@
+# NBA Data Scout - Claude Context
+
+## Project Overview
+
+**nba-data-scout** is an intelligent web crawler that discovers and catalogs NBA.com data sources for incorporation into open source programmatic libraries like `nba_api`.
+
+## Architecture
+
+Event-driven architecture with 7 layers communicating via an immutable event log:
+
+1. **Event Infrastructure** - Pub/sub event log (append-only, immutable)
+2. **Discovery** - Engines (BeautifulSoup, Playwright) fetch content
+3. **Content Inspection** - Inspectors extract links, Next.js data, API endpoints
+4. **URL Filter & Deduplication** - Pattern detection to avoid crawling duplicates
+5. **Catalog** - Index of discovered data sources
+6. **Execution** - Orchestration, queue management, rate limiting
+7. **Observability** - Progress monitoring, event replay, catalog export
+
+See `docs/architecture.md` for detailed architecture documentation.
+
+## Concurrency Model
+
+- **Single-threaded async/await** using `asyncio`
+- No multi-threading or multi-processing
+- Concurrency via cooperative multitasking (I/O-bound operations)
+- `asyncio.Semaphore` limits concurrent requests (default: 5)
+- Rate limiting with configurable delays between requests
+
+**Performance characteristics**:
+- Excellent for I/O-bound web crawling
+- Single CPU core only (no parallelism)
+- Respectful crawling is the goal, not maximum speed
+
+## Tech Stack
+
+- Python 3.13+
+- Poetry for dependency management
+- asyncio for concurrency
+- Planned: BeautifulSoup, Playwright, aiohttp
+
+## Development
+
+- Dev dependencies: pytest, pylint, black, flake8, isort
+- Dev container configured (`.devcontainer/`)
+- Commit conventions documented in `docs/contributing.md`
+
+### Development Methodology
+
+**Test-Driven Development (TDD)**:
+- Always write tests FIRST before implementation
+- Follow the Red-Green-Refactor cycle:
+  1. **Red** - Write a failing test that defines desired behavior
+  2. **Green** - Write minimal code to make the test pass
+  3. **Refactor** - Improve code quality while keeping tests green
+- Tests live in `tests/` directory mirroring `src/` structure
+- Use pytest for all testing
+
+**Code Style Guidelines**:
+- Avoid private methods (`_method_name`) as much as possible - prefer small, testable public methods
+- Write docstrings for:
+  - Public APIs (classes, functions, methods users will call)
+  - Complex logic that needs explanation
+  - Non-obvious behavior or algorithms
+- Skip docstrings for:
+  - Self-explanatory code with clear names and type hints
+  - Simple properties/getters
+  - Test functions (the test name explains it)
+  - Dataclasses with obvious fields
+- Format: Use Google-style docstrings with Args, Returns, Raises sections when needed
+
+## Current State
+
+Project is in early setup phase:
+- Architecture and contributing docs complete
+- No implementation code yet (only `src/nba_data_scout/__init__.py` exists)
+- Ready to begin implementation
