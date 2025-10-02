@@ -68,6 +68,11 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Dataclasses with obvious fields
 - Format: Use Google-style docstrings with Args, Returns, Raises sections when needed
 
+**Git Guidelines**:
+- Keep commits clean and focused - one logical change per commit
+- Stage only related files together
+- Follow conventional commits format (see docs/contributing.md)
+
 ## Current State
 
 Project is in early setup phase:
