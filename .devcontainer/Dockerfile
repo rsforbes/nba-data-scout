@@ -5,11 +5,16 @@ ARG VARIANT="3.13-bullseye"
 # Use Microsoft's official Python dev container as the base image
 FROM mcr.microsoft.com/devcontainers/python:1-${VARIANT}
 
-# Install ODBC drivers as root user before switching to vscode
-# These drivers are required for aioodbc and SQL Server connectivity
+# Install system packages as root user before switching to vscode
+# - ODBC drivers for SQL Server connectivity
+# - GitHub CLI for PR management and git workflows
 RUN apt-get update && apt-get install -y \
     unixodbc \
     unixodbc-dev \
+    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | tee /usr/share/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    && apt-get update \
+    && apt-get install -y gh \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
