@@ -1,8 +1,7 @@
 """Integration tests for PlaywrightEngine."""
 
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
-from nba_data_scout.event_infrastructure.event_bus import EventBus
-from nba_data_scout.event_infrastructure.event_log import EventLog
+from nba_data_scout.event_log.inmemory_event_log import InMemoryEventLog
 
 
 class TestPlaywrightEngineFetch:
@@ -10,8 +9,7 @@ class TestPlaywrightEngineFetch:
 
     async def test_fetch_returns_html_content(self):
         """fetch() returns HTML content from a URL."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -25,8 +23,7 @@ class TestPlaywrightEngineFetch:
 
     async def test_fetch_includes_expected_content(self):
         """fetch() returns HTML with expected NBA.com content."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -42,8 +39,7 @@ class TestPlaywrightEngineNetworkInterception:
 
     async def test_intercepts_network_requests(self):
         """Engine captures network requests made during page load."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -58,8 +54,7 @@ class TestPlaywrightEngineNetworkInterception:
 
     async def test_intercepted_requests_contain_url(self):
         """Intercepted requests contain URL information."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -74,8 +69,7 @@ class TestPlaywrightEngineNetworkInterception:
 
     async def test_clears_requests_between_fetches(self):
         """Intercepted requests are cleared between fetch calls."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -97,8 +91,7 @@ class TestPlaywrightEngineDiscover:
 
     async def test_discover_publishes_events(self):
         """discover() publishes crawl and dom events."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 
@@ -116,8 +109,7 @@ class TestPlaywrightEngineDiscover:
 
     async def test_discover_publishes_network_events(self):
         """discover() publishes network.requested events."""
-        bus = EventBus()
-        log = EventLog(bus)
+        log = InMemoryEventLog()
         engine = PlaywrightEngine(log)
         await engine.start()
 

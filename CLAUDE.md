@@ -81,9 +81,12 @@ See `docs/architecture.md` for detailed architecture documentation.
 **Completed:**
 - ✅ Layer 1: Event Infrastructure
   - Event dataclass (immutable, frozen, UTC timestamps)
-  - EventBus (pub/sub, swappable for Redis/Kafka)
-  - EventLog (append-only storage, replay, JSONL export)
-  - 24 unit tests, 100% coverage, 10/10 pylint score
+  - EventLog (unified pub/sub + storage interface)
+    - EventLog ABC (abstract base class)
+    - InMemoryEventLog (in-memory storage with pub/sub)
+    - FileEventLog (durable JSONL storage with pub/sub)
+    - FakeEventLog (test double for testing isolation)
+  - 44 tests (4 Event + 40 EventLog), 100% coverage, 10/10 pylint score
 
 - ✅ Layer 2: Discovery Engines (Partial)
   - DiscoveryEngine ABC (abstract base class for all engines)
