@@ -70,6 +70,7 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Test functions (the test name explains it)
   - Dataclasses with obvious fields
 - Format: Use Google-style docstrings with Args, Returns, Raises sections when needed
+- **No emojis**: Do not use emojis in code, comments, documentation, or any output
 
 **Git Guidelines**:
 - Keep commits clean and focused - one logical change per commit
