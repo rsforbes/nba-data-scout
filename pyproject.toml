@@ -9,6 +9,7 @@ license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "playwright (>=1.55.0,<2.0.0)"
 ]
 
 [dependency-groups]
@@ -18,7 +19,8 @@ dev = [
     "flake8 (>=7.3.0,<8.0.0)",
     "pytest (>=8.4.2,<9.0.0)",
     "isort (>=6.0.1,<7.0.0)",
-    "pytest-cov (>=7.0.0,<8.0.0)"
+    "pytest-cov (>=7.0.0,<8.0.0)",
+    "pytest-asyncio (>=1.2.0,<2.0.0)"
 ]
 
 
@@ -40,6 +42,7 @@ addopts = [
     "--strict-config",
     "-ra",
 ]
+asyncio_mode = "auto"
 
 [tool.coverage.run]
 source = ["src"]
