@@ -109,7 +109,7 @@ All events are:
 
 #### Event Infrastructure Components
 
-The event infrastructure consists of three core components with separated concerns:
+The event infrastructure consists of two core components:
 
 **1. Event (Immutable Data)**
 ```python
@@ -120,82 +120,111 @@ class Event:
     data: Dict[str, Any] # Event-specific data
 ```
 
-**2. EventBus (Pub/Sub)**
+**2. EventLog (Unified Pub/Sub + Storage)**
 
-Handles event publishing and subscriptions. Decoupled from storage to allow swapping implementations (in-memory, Redis Pub/Sub, Kafka).
+EventLog combines pub/sub notifications with durable storage in a single interface. This unified approach matches real-world event systems like Kafka, Redis Streams, and AWS Kinesis.
 
 ```python
-class EventBus:
-    def __init__(self):
-        self._subscribers: Dict[str, List[Callable[[Event], None]]] = defaultdict(list)
+class EventLog(ABC):
+    @abstractmethod
+    def append(self, event_type: str, data: dict) -> None:
+        """Append event to log and notify subscribers"""
+        pass
 
-    def subscribe(self, event_type: str, handler: Callable[[Event], None]):
+    @abstractmethod
+    def subscribe(self, event_type: str, handler: Callable[[Event], None]) -> None:
         """Subscribe to future events of a specific type"""
-        self._subscribers[event_type].append(handler)
+        pass
 
-    def publish(self, event: Event):
-        """Publish event to all subscribers"""
-        for handler in self._subscribers.get(event.event_type, []):
+    @abstractmethod
+    def replay(self, event_types: Optional[List[str]] = None) -> Generator[Event, None, None]:
+        """Replay historical events, optionally filtered by type"""
+        pass
+
+    @abstractmethod
+    def close(self) -> None:
+        """Close and cleanup resources"""
+        pass
+
+    def supports_replay(self) -> bool:
+        """Check if this implementation supports event replay"""
+        return True
+```
+
+**Implementations:**
+
+**InMemoryEventLog** - In-memory storage with pub/sub (for dev/testing)
+```python
+class InMemoryEventLog(EventLog):
+    def __init__(self):
+        self._events: List[Event] = []
+        self._subscribers: dict[str, List[Callable[[Event], None]]] = defaultdict(list)
+
+    def append(self, event_type: str, data: dict) -> None:
+        event = Event(datetime.now(timezone.utc), event_type, data)
+        self._events.append(event)
+
+        # Notify subscribers (push)
+        for handler in self._subscribers.get(event_type, []):
             handler(event)
 ```
 
-**3. EventLog (Append-Only Storage)**
-
-Stores events and provides replay/export capabilities. Delegates pub/sub to EventBus.
-
+**FileEventLog** - Durable JSONL storage with pub/sub (for persistence)
 ```python
-class EventLog:
-    def __init__(self, event_bus: EventBus):
-        self._events: List[Event] = []
-        self._event_bus = event_bus
+class FileEventLog(EventLog):
+    def __init__(self, filepath: str):
+        self.filepath = Path(filepath)
+        self._subscribers: dict[str, List[Callable]] = defaultdict(list)
+        self._file = self.filepath.open("a", encoding="utf-8")
 
-    def append(self, event_type: str, data: dict):
-        """Append event to log and publish via EventBus"""
+    def append(self, event_type: str, data: dict) -> None:
         event = Event(datetime.now(timezone.utc), event_type, data)
-        self._events.append(event)
-        self._event_bus.publish(event)
 
-    def replay(self, event_types: Optional[List[str]] = None) -> Generator[Event, None, None]:
-        """Replay historical events, optionally filtered by type"""
-        for event in self._events:
-            if event_types is None or event.event_type in event_types:
-                yield event
+        # Write to file (durable storage)
+        event_dict = {
+            "timestamp": event.timestamp.isoformat(),
+            "event_type": event.event_type,
+            "data": event.data,
+        }
+        self._file.write(json.dumps(event_dict) + "\n")
+        self._file.flush()
 
-    def export(self, filepath: str):
-        """Export to JSONL format"""
-        # ... export logic
+        # Notify subscribers (push)
+        for handler in self._subscribers.get(event_type, []):
+            handler(event)
 ```
 
-**Benefits of Separation:**
-- EventBus can be swapped (in-memory → Redis → Kafka) without changing EventLog
-- EventLog focuses on storage, replay, and export
-- EventBus focuses on real-time notifications
-- Easier to test each component independently
+**Benefits of Unified Interface:**
+- Single abstraction combines pub/sub + storage (matches Kafka, Redis Streams, Kinesis)
+- Swappable backends (in-memory, file, SQLite, Kafka, Redis) without changing code
+- Simpler API - one object instead of two
+- Easier to test - single interface to mock
+- Production-ready patterns from day one
 
 **Hybrid Pattern: Event Sourcing + Pub/Sub**
 
-This architecture combines two complementary patterns:
+This architecture combines two complementary patterns in one interface:
 
-1. **EventLog (Event Sourcing)** - Durable append-only storage
+1. **Event Sourcing** - Durable append-only storage
    - Complete history of all events
    - Replay events for debugging/analysis
    - Rebuild state from events after crashes
    - Export to JSONL for archival
 
-2. **EventBus (Pub/Sub)** - Real-time notifications
+2. **Pub/Sub** - Real-time notifications
    - Immediate event delivery to subscribers
    - Avoids polling - components react instantly
    - Decoupled - subscribers don't know about publishers
-   - Swappable implementations (in-memory, Redis, Kafka)
+   - Push-based notifications for real-time processing
 
-**Why Both?**
+**Why Both in One Interface?**
 - **Real-time processing** - Components react immediately via pub/sub
 - **Historical analysis** - Query past events from the log
 - **Crash recovery** - Replay events to rebuild state
 - **Debugging** - Reproduce issues by replaying event sequences
 - **Audit trail** - Immutable record of all actions
 
-This pattern is used by Apache Kafka (streaming + log), AWS EventBridge (pub/sub + archives), and Apache Pulsar (messaging + storage).
+This unified pattern is used by Apache Kafka (streaming + log), Redis Streams (pub/sub + persistence), AWS Kinesis (streaming + storage), and Apache Pulsar (messaging + storage).
 
 **Default Format**: [JSON Lines](https://jsonlines.org/) text format `.jsonl`.
 ### Layer 2: Discovery
@@ -282,9 +311,9 @@ Extracts links from HTML elements including `<a href="">`, `<script src="">`, an
 class HTMLLinkInspector:
     """Subscribes to dom.loaded, publishes link.discovered events"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus):
+    def __init__(self, event_log: EventLog):
         self.log = event_log
-        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
+        self.log.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         """Extract links from HTML"""
@@ -315,9 +344,9 @@ Extracts `__NEXT_DATA__` from Next.js pages and recursively walks the JSON struc
 class NextDataInspector:
     """Subscribes to dom.loaded, extracts __NEXT_DATA__"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus):
+    def __init__(self, event_log: EventLog):
         self.log = event_log
-        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
+        self.log.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         html = event.data['html']
@@ -354,9 +383,9 @@ Extracts API endpoints from JavaScript code using pattern matching.
 class JavaScriptInspector:
     """Subscribes to dom.loaded, extracts API endpoints from JavaScript"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus):
+    def __init__(self, event_log: EventLog):
         self.log = event_log
-        event_bus.subscribe('dom.loaded', self.on_dom_loaded)
+        self.log.subscribe('dom.loaded', self.on_dom_loaded)
 
     def on_dom_loaded(self, event: Event):
         html = event.data['html']
@@ -418,13 +447,13 @@ Discovered:
 class URLFilter:
     """Subscribes to link.discovered, publishes url.accepted or url.filtered"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus, config: ScoutConfig):
+    def __init__(self, event_log: EventLog, config: ScoutConfig):
         self.log = event_log
         self.config = config
         self.patterns_seen: Dict[str, str] = {}  # pattern -> example_url
 
         # Subscribe to link discovery events
-        event_bus.subscribe('link.discovered', self.on_link_discovered)
+        self.log.subscribe('link.discovered', self.on_link_discovered)
 
     def on_link_discovered(self, event: Event):
         """Filter discovered URLs"""
@@ -520,15 +549,15 @@ class CatalogEntry:
 class Catalog:
     """Subscribes to discovery events, builds structured index"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus):
+    def __init__(self, event_log: EventLog):
         self.log = event_log
         self.entries: List[CatalogEntry] = []
         self.url_to_entry: Dict[str, CatalogEntry] = {}
 
         # Subscribe to relevant events
-        event_bus.subscribe('link.discovered', self.on_link_discovered)
-        event_bus.subscribe('network.responded', self.on_network_responded)
-        event_bus.subscribe('url.accepted', self.on_url_accepted)
+        self.log.subscribe('link.discovered', self.on_link_discovered)
+        self.log.subscribe('network.responded', self.on_network_responded)
+        self.log.subscribe('url.accepted', self.on_url_accepted)
 
     def on_link_discovered(self, event: Event):
         """Add new catalog entry"""
@@ -582,19 +611,18 @@ Scout initializes, coordinates, and wires all components together via the EventL
 class Scout:
     def __init__(self, config: ScoutConfig):
         # Create event infrastructure
-        self.bus = EventBus()
-        self.log = EventLog(self.bus)
+        self.log = InMemoryEventLog()  # or FileEventLog("events.jsonl")
 
         # Initialize engine
         self.engine = PlaywrightEngine(event_log=self.log)
 
         # Initialize inspectors as consumers
-        self.html_inspector = HTMLLinkInspector(self.log, self.bus)
-        self.nextdata_inspector = NextDataInspector(self.log, self.bus)
+        self.html_inspector = HTMLLinkInspector(self.log)
+        self.nextdata_inspector = NextDataInspector(self.log)
 
         # Initialize other consumers
-        self.catalog = Catalog(self.log, self.bus)
-        self.url_filter = URLFilter(self.log, self.bus, config)
+        self.catalog = Catalog(self.log)
+        self.url_filter = URLFilter(self.log, config)
 
     async def discover(self, seed_urls: List[str]):
         """Start discovery"""
@@ -608,7 +636,14 @@ class Scout:
 
     def export_events(self, filepath: str):
         """Export event log for debugging"""
-        self.log.export(filepath)
+        with open(filepath, 'w') as f:
+            for event in self.log.replay():
+                event_dict = {
+                    "timestamp": event.timestamp.isoformat(),
+                    "event_type": event.event_type,
+                    "data": event.data,
+                }
+                f.write(json.dumps(event_dict) + "\n")
 ```
 
 #### Crawl Queue Management
@@ -634,14 +669,14 @@ Crawl Queue Management coordinates the overall crawling process, managing which 
 class CrawlQueue:
     """Manages URL queue and depth tracking"""
 
-    def __init__(self, event_log: EventLog, event_bus: EventBus, max_depth: int = 2):
+    def __init__(self, event_log: EventLog, max_depth: int = 2):
         self.log = event_log
         self.max_depth = max_depth
         self.queue: List[Tuple[str, int]] = []  # (url, depth)
         self.visited: Set[str] = set()
 
         # Subscribe to url.accepted events
-        event_bus.subscribe('url.accepted', self.on_url_accepted)
+        self.log.subscribe('url.accepted', self.on_url_accepted)
 
     def on_url_accepted(self, event: Event):
         """Add accepted URL to queue if within depth limit"""
@@ -742,7 +777,7 @@ Progress monitoring builds on the event log to provide real-time visibility into
 class ProgressMonitor:
     """Real-time progress monitoring via event subscription"""
 
-    def __init__(self, event_bus: EventBus):
+    def __init__(self, event_log: EventLog):
         self.stats = {
             'discovered': 0,
             'crawled': 0,
@@ -751,10 +786,10 @@ class ProgressMonitor:
         }
 
         # Subscribe to key events
-        event_bus.subscribe('link.discovered', lambda e: self.increment('discovered'))
-        event_bus.subscribe('crawl.completed', lambda e: self.increment('crawled'))
-        event_bus.subscribe('url.filtered', lambda e: self.increment('filtered'))
-        event_bus.subscribe('crawl.failed', lambda e: self.increment('errors'))
+        event_log.subscribe('link.discovered', lambda e: self.increment('discovered'))
+        event_log.subscribe('crawl.completed', lambda e: self.increment('crawled'))
+        event_log.subscribe('url.filtered', lambda e: self.increment('filtered'))
+        event_log.subscribe('crawl.failed', lambda e: self.increment('errors'))
 
     def increment(self, key: str):
         self.stats[key] += 1
@@ -768,7 +803,7 @@ class ProgressMonitor:
               f"{self.stats['errors']} errors")
 
 # Usage
-monitor = ProgressMonitor(event_bus)
+monitor = ProgressMonitor(event_log)
 await scout.discover(['https://nba.com'])
 
 # Output (real-time):
