@@ -13,6 +13,11 @@ echo "Setting up development environment..."
 # This creates the .venv directory and installs packages inside it
 poetry install
 
+# Install Playwright browsers and system dependencies
+# This downloads Chromium and installs required system libraries
+poetry run playwright install chromium
+poetry run playwright install-deps
+
 # Configure shell activation for all future terminal sessions
 # This adds a command to .bashrc that automatically activates the Poetry environment
 # The '2>/dev/null || true' suppresses errors if Poetry environment doesn't exist yet

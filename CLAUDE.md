@@ -36,13 +36,15 @@ See `docs/architecture.md` for detailed architecture documentation.
 - Python 3.13+
 - Poetry for dependency management
 - asyncio for concurrency
-- Planned: BeautifulSoup, Playwright, aiohttp
+- Playwright for browser automation
+- Planned: BeautifulSoup, aiohttp
 
 ## Development
 
-- Dev dependencies: pytest, pylint, black, flake8, isort
+- Dev dependencies: pytest, pytest-asyncio, pylint, black, flake8, isort, pytest-cov
 - Dev container configured (`.devcontainer/`)
 - Commit conventions documented in `docs/contributing.md`
+- **Important**: After adding Playwright dependency, run `sudo poetry run playwright install-deps` to install system libraries (already configured in `post-create-command.sh` for container rebuilds)
 
 ### Development Methodology
 
@@ -82,6 +84,15 @@ See `docs/architecture.md` for detailed architecture documentation.
   - EventLog (append-only storage, replay, JSONL export)
   - 24 unit tests, 100% coverage, 10/10 pylint score
 
+- ✅ Layer 2: Discovery Engines (Partial)
+  - DiscoveryEngine ABC (abstract base class for all engines)
+  - PlaywrightEngine (browser automation + network interception)
+    - Implements DiscoveryEngine ABC
+    - Publishes events: crawl.started, dom.loaded, network.requested, crawl.completed, crawl.failed
+    - 12 unit tests (public API only)
+    - 7 integration tests (real browser behavior)
+    - 10/10 pylint score
+
 **Next Steps:**
-- Layer 2: Discovery Engines (Playwright, BeautifulSoup)
+- Layer 2: BeautifulSoupEngine (static HTML fetching)
 - Layer 3: Content Inspectors (HTML, Next.js, JavaScript)
