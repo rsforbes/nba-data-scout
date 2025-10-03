@@ -46,14 +46,20 @@ See `docs/architecture.md` for detailed architecture documentation.
 - Commit conventions documented in `docs/contributing.md`
 - **Important**: After adding Playwright dependency, run `sudo poetry run playwright install-deps` to install system libraries (already configured in `post-create-command.sh` for container rebuilds)
 
-### Development Methodology
+### Development Workflow
+
+**Before Committing**:
+- Always run `make format` to format code with black and isort
+- Always run `make lint` to check code quality (flake8, pylint)
+- Run `make test` to ensure all tests pass
+- Or use `make check` to run format, lint, and test in one command
 
 **Test-Driven Development (TDD)**:
 - Always write tests FIRST before implementation
 - Follow the Red-Green-Refactor cycle:
   1. **Red** - Write a failing test that defines desired behavior
   2. **Green** - Write minimal code to make the test pass
-  3. **Refactor** - Improve code quality while keeping tests green
+  3. **Refactor** - Improve code quality while keeping tests green (run `make format && make lint` here)
 - Tests live in `tests/` directory mirroring `src/` structure
 - Use pytest for all testing
 
@@ -98,6 +104,14 @@ See `docs/architecture.md` for detailed architecture documentation.
     - 7 integration tests (real browser behavior)
     - 10/10 pylint score
 
+- [DONE] Layer 3: Content Inspection (Partial)
+  - HTMLLinkInspector (discover links from HTML)
+    - Subscribes to dom.loaded events
+    - Inspects <a href>, <script src>, <link href> tags
+    - Publishes link.discovered events with source metadata
+    - Registry pattern (LINK_INSPECTORS) for extensibility
+    - 14 unit tests, 100% coverage, 10/10 pylint score
+
 **Next Steps:**
 - Layer 2: BeautifulSoupEngine (static HTML fetching)
-- Layer 3: Content Inspectors (HTML, Next.js, JavaScript)
+- Layer 3: NextDataInspector, JavaScriptInspector
