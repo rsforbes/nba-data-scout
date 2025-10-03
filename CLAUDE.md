@@ -63,6 +63,7 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Public APIs (classes, functions, methods users will call)
   - Complex logic that needs explanation
   - Non-obvious behavior or algorithms
+  - **Test files with multiple test classes**: Include a module docstring that explains how tests are organized by feature/concern
 - Skip docstrings for:
   - Self-explanatory code with clear names and type hints
   - Simple properties/getters
