@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 from playwright.async_api import Request, async_playwright
 
 from nba_data_scout.discovery.discovery_engine import DiscoveryEngine
-from nba_data_scout.event_infrastructure.event_log import EventLog
+from nba_data_scout.event_log.event_log import EventLog
 
 
 class PlaywrightEngine(DiscoveryEngine):

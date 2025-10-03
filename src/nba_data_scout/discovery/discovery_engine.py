@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from nba_data_scout.event_infrastructure.event_log import EventLog
+from nba_data_scout.event_log.event_log import EventLog
 
 
 class DiscoveryEngine(ABC):
