@@ -4,10 +4,10 @@ import json
 
 from bs4 import BeautifulSoup
 
-from nba_data_scout.event_log.event_log import EventLog
+from nba_data_scout.inspection.dom_inspector import DOMInspector
 
 
-class NextDataInspector:
+class NextDataInspector(DOMInspector):
     """Inspects HTML content and publishes next_data.discovered events.
 
     Subscribes to dom.loaded events and extracts __NEXT_DATA__ from:
@@ -18,28 +18,7 @@ class NextDataInspector:
     - next_data.parse_failed: When JSON parsing fails
     """
 
-    def __init__(self, event_log: EventLog):
-        """Initialize NextDataInspector.
-
-        Args:
-            event_log: EventLog instance for subscribing and publishing events
-        """
-        self.log = event_log
-        self.log.subscribe("dom.loaded", self.on_dom_loaded)
-
-    def on_dom_loaded(self, event):
-        """Handle dom.loaded events and extract __NEXT_DATA__.
-
-        Args:
-            event: Event containing url and html fields
-        """
-        url = event.data["url"]
-        html = event.data["html"]
-
-        soup = BeautifulSoup(html, "html.parser")
-        self.inspect_next_data(soup, url)
-
-    def inspect_next_data(self, soup, url):
+    def inspect(self, soup: BeautifulSoup, url: str) -> None:
         """Inspect HTML for __NEXT_DATA__ and publish events.
 
         Args:

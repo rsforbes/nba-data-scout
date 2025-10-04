@@ -4,10 +4,10 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from nba_data_scout.event_log.event_log import EventLog
+from nba_data_scout.inspection.dom_inspector import DOMInspector
 
 
-class HTMLLinkInspector:
+class HTMLLinkInspector(DOMInspector):
     """Inspects HTML content and publishes link.discovered events.
 
     Subscribes to dom.loaded events and extracts links from:
@@ -22,26 +22,13 @@ class HTMLLinkInspector:
         {"tag": "link", "attr": "href", "source": "html_link"},
     ]
 
-    def __init__(self, event_log: EventLog):
-        """Initialize HTMLLinkInspector.
+    def inspect(self, soup: BeautifulSoup, url: str) -> None:
+        """Inspect HTML for links and publish link.discovered events.
 
         Args:
-            event_log: EventLog instance for subscribing and publishing events
+            soup: BeautifulSoup parsed HTML
+            url: URL of the page being inspected
         """
-        self.log = event_log
-        self.log.subscribe("dom.loaded", self.on_dom_loaded)
-
-    def on_dom_loaded(self, event):
-        """Handle dom.loaded events and extract links.
-
-        Args:
-            event: Event containing url and html fields
-        """
-        url = event.data["url"]
-        html = event.data["html"]
-
-        soup = BeautifulSoup(html, "html.parser")
-
         for inspector in self.LINK_INSPECTORS:
             self.inspect_links(soup, url, **inspector)
 

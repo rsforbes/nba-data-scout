@@ -61,7 +61,7 @@ class TestInspectNextData:
         )
         soup = BeautifulSoup(html, "html.parser")
 
-        inspector.inspect_next_data(soup, "https://www.nba.com/game/test")
+        inspector.inspect(soup, "https://www.nba.com/game/test")
 
         events = [e for e in log.events if e.event_type == "next_data.discovered"]
         assert len(events) == 1
@@ -78,7 +78,7 @@ class TestInspectNextData:
         html = "<html><body>No Next.js data here</body></html>"
         soup = BeautifulSoup(html, "html.parser")
 
-        inspector.inspect_next_data(soup, "https://www.nba.com")
+        inspector.inspect(soup, "https://www.nba.com")
 
         events = [e for e in log.events if e.event_type == "next_data.discovered"]
         assert len(events) == 0
@@ -98,7 +98,7 @@ class TestInspectNextData:
         )
         soup = BeautifulSoup(html, "html.parser")
 
-        inspector.inspect_next_data(soup, "https://www.nba.com/game/test")
+        inspector.inspect(soup, "https://www.nba.com/game/test")
 
         events = [e for e in log.events if e.event_type == "next_data.parse_failed"]
         assert len(events) == 1
@@ -115,7 +115,7 @@ class TestInspectNextData:
         html = '<script id="__NEXT_DATA__" type="application/json"></script>'
         soup = BeautifulSoup(html, "html.parser")
 
-        inspector.inspect_next_data(soup, "https://www.nba.com/game/test")
+        inspector.inspect(soup, "https://www.nba.com/game/test")
 
         # Should publish parse_failed for empty content
         events = [e for e in log.events if e.event_type == "next_data.parse_failed"]
