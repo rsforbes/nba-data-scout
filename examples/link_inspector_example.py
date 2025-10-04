@@ -18,7 +18,7 @@ from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
 async def main():
     """Run a crawl with HTMLLinkInspector to discover links."""
     # Create event log
-    log_file = Path(__file__).parent / "link_inspector_events.jsonl"
+    log_file = Path(__file__).parent / "output" / "link_inspector_events.jsonl"
     event_log = FileEventLog(str(log_file))
 
     print(f"Event log: {log_file}")

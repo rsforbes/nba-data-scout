@@ -31,7 +31,7 @@ def main():
         html = response.read().decode("utf-8")
 
     # Set up event log and inspector
-    log_file = Path(__file__).parent / "next_data_example.jsonl"
+    log_file = Path(__file__).parent / "output" / "next_data_example.jsonl"
     log = FileEventLog(str(log_file))
     inspector = NextDataInspector(log)
 
