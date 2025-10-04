@@ -13,6 +13,12 @@ disable=
     use-implicit-booleaness-not-comparison,  # Explicit comparisons are clearer
     import-outside-toplevel,  # Allow imports in test functions
 
+[MESSAGES CONTROL.examples]
+# Examples intentionally share common patterns (engine setup, event handling)
+disable=
+    duplicate-code,  # Examples demonstrate same patterns
+    too-many-locals,  # Examples show comprehensive feature usage
+
 [FORMAT]
 max-line-length=88
 

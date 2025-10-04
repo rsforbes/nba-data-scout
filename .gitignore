@@ -323,3 +323,9 @@ ipython_config.py
 *.db-shm
 *.db-wal
 
+### Examples Output ###
+# Runtime output from example scripts (event logs, crawl data, etc.)
+# The directory structure is tracked via .gitkeep, but contents are ignored
+examples/output/*
+!examples/output/.gitkeep
+
