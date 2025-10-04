@@ -1,10 +1,21 @@
-"""HTMLLinkInspector example showing automatic link discovery.
+"""Example: Event-driven link discovery with HTMLLinkInspector.
 
 This example demonstrates:
-- Using HTMLLinkInspector to discover links from HTML
-- How inspectors subscribe to events and publish discoveries
-- Event-driven architecture in action
-- Analyzing discovered links by source type
+- Event-driven inspector pattern
+- HTMLLinkInspector discovering links from <a>, <script>, <link> tags
+- How inspectors subscribe to events (dom.loaded) and publish discoveries
+  (link.discovered)
+- Grouping results by source type
+
+Key Concepts:
+- Inspector auto-subscription to events
+- Link discovery from multiple HTML element types
+- Event replay with filtering by type
+- Real-time event monitoring during crawl
+
+Output:
+- Event log written to: examples/output/html_link_events.jsonl
+- Console shows links as discovered, then summary by source type
 """
 
 import asyncio
@@ -16,79 +27,46 @@ from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
 
 
 async def main():
-    """Run a crawl with HTMLLinkInspector to discover links."""
-    # Create event log
-    log_file = Path(__file__).parent / "output" / "link_inspector_events.jsonl"
+    """Crawl NBA.com and discover links in real-time."""
+    log_file = Path(__file__).parent / "output" / "html_link_events.jsonl"
+    print(f"Event log: {log_file}\n")
+
+    # Create durable event log (stores events to file)
     event_log = FileEventLog(str(log_file))
 
-    print(f"Event log: {log_file}")
-    print("=" * 60)
+    # Subscribe to see links as they're discovered in real-time
+    event_log.subscribe(
+        "link.discovered",
+        lambda e: print(f"[{e.data['source']}] {e.data['url']}"),
+    )
 
-    # Subscribe to events for real-time monitoring
-    def on_crawl_started(event):
-        print(f"[START] Crawling: {event.data['url']}")
+    # Wire up components - inspector automatically subscribes to "dom.loaded"
+    _ = HTMLLinkInspector(event_log)
 
-    def on_link_discovered(event):
-        url = event.data["url"]
-        source = event.data["source"]
-        print(f"[LINK] {source}: {url}")
-
-    def on_crawl_completed(event):
-        print(f"[DONE] Completed: {event.data['url']}")
-
-    # Subscribe to events
-    event_log.subscribe("crawl.started", on_crawl_started)
-    event_log.subscribe("link.discovered", on_link_discovered)
-    event_log.subscribe("crawl.completed", on_crawl_completed)
-
-    # Wire up components (event-driven architecture)
+    # Create browser engine
     engine = PlaywrightEngine(event_log)
-    _ = HTMLLinkInspector(event_log)  # Auto-subscribes to dom.loaded
 
-    print("\nComponents wired up:")
-    print("  - PlaywrightEngine publishes: crawl.*, dom.loaded, network.*")
-    print("  - HTMLLinkInspector subscribes: dom.loaded")
-    print("  - HTMLLinkInspector publishes: link.discovered")
-    print()
-
+    # Start browser and crawl
     await engine.start()
-
     try:
-        # Crawl NBA.com - inspector will automatically discover links
         await engine.discover("https://www.nba.com")
     finally:
         await engine.stop()
-        event_log.close()
 
-    print("\n" + "=" * 60)
-    print("Link Discovery Summary:")
-    print("=" * 60)
-
-    # Replay and analyze discovered links
-    replay_log = FileEventLog(str(log_file))
-    link_events = list(replay_log.replay(["link.discovered"]))
-    replay_log.close()
+    # Replay events from log and summarize by source type
+    link_events = list(event_log.replay(["link.discovered"]))
+    event_log.close()
 
     print(f"\nTotal links discovered: {len(link_events)}")
 
-    # Group by source type
-    links_by_source = {}
+    # Group links by source type (html_a_tag, html_script, html_link)
+    by_source = {}
     for event in link_events:
         source = event.data["source"]
-        links_by_source.setdefault(source, []).append(event.data["url"])
+        by_source.setdefault(source, []).append(event.data["url"])
 
-    print("\nBreakdown by source:")
-    for source, urls in sorted(links_by_source.items()):
+    for source, urls in sorted(by_source.items()):
         print(f"  {source}: {len(urls)} links")
-
-    # Show sample links from each source
-    print("\nSample links by source:")
-    for source, urls in sorted(links_by_source.items()):
-        print(f"\n  {source}:")
-        for url in urls[:5]:
-            print(f"    - {url}")
-        if len(urls) > 5:
-            print(f"    ... and {len(urls) - 5} more")
 
 
 if __name__ == "__main__":

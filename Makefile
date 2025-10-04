@@ -6,13 +6,13 @@ install:
 
 # Format code with black and isort
 format:
-	poetry run black src/ tests/
-	poetry run isort src/ tests/
+	poetry run black src/ tests/ examples/
+	poetry run isort src/ tests/ examples/
 
 # Run linters
 lint:
-	poetry run flake8 src/ tests/
-	poetry run pylint src/ tests/
+	poetry run flake8 src/ tests/ examples/
+	poetry run pylint src/ tests/ examples/
 
 # Run all tests with coverage
 test:

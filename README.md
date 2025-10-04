@@ -250,6 +250,7 @@ The architecture is finalized. Next step: Implementation of core components.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Complete technical architecture with code examples
 - [docs/COMMITS.md](docs/COMMITS.md) - Commit message guidelines
 - [CONTRIBUTING.md](CONTRIBUTING.md) - Contribution guidelines and development setup
+- [examples/EXAMPLES.md](examples/EXAMPLES.md) - Working examples and alternative approaches
 
 ## Contributing
 
