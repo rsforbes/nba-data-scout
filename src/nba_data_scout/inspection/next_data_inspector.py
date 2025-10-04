@@ -21,43 +21,44 @@ class NextDataInspector(DOMInspector):
     def inspect(self, soup: BeautifulSoup, url: str) -> None:
         """Inspect HTML for __NEXT_DATA__ and publish events.
 
+        Handles multiple __NEXT_DATA__ blocks (though Next.js typically has one).
+        Publishes a separate event for each block found.
+
         Args:
             soup: BeautifulSoup parsed HTML
             url: URL of the page being inspected
         """
-        script_tag = soup.find(
+        script_tags = soup.find_all(
             "script", {"id": "__NEXT_DATA__", "type": "application/json"}
         )
 
-        if not script_tag:
-            return
+        for script_tag in script_tags:
+            json_content = script_tag.string
 
-        json_content = script_tag.string
+            if not json_content:
+                self.log.append(
+                    "next_data.parse_failed",
+                    {
+                        "url": url,
+                        "error": "Empty __NEXT_DATA__ script tag",
+                    },
+                )
+                continue
 
-        if not json_content:
-            self.log.append(
-                "next_data.parse_failed",
-                {
-                    "url": url,
-                    "error": "Empty __NEXT_DATA__ script tag",
-                },
-            )
-            return
-
-        try:
-            data = json.loads(json_content)
-            self.log.append(
-                "next_data.discovered",
-                {
-                    "url": url,
-                    "data": data,
-                },
-            )
-        except json.JSONDecodeError as e:
-            self.log.append(
-                "next_data.parse_failed",
-                {
-                    "url": url,
-                    "error": str(e),
-                },
-            )
+            try:
+                data = json.loads(json_content)
+                self.log.append(
+                    "next_data.discovered",
+                    {
+                        "url": url,
+                        "data": data,
+                    },
+                )
+            except json.JSONDecodeError as e:
+                self.log.append(
+                    "next_data.parse_failed",
+                    {
+                        "url": url,
+                        "error": str(e),
+                    },
+                )

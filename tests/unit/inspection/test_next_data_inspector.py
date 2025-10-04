@@ -121,6 +121,30 @@ class TestInspectNextData:
         events = [e for e in log.events if e.event_type == "next_data.parse_failed"]
         assert len(events) == 1
 
+    def test_handles_multiple_next_data_blocks(self):
+        """Handles multiple __NEXT_DATA__ blocks on one page."""
+        from nba_data_scout.inspection.next_data_inspector import NextDataInspector
+
+        log = FakeEventLog()
+        inspector = NextDataInspector(log)
+
+        next_data_1 = {"props": {"page": "1"}}
+        next_data_2 = {"props": {"page": "2"}}
+        html = (
+            f'<script id="__NEXT_DATA__" type="application/json">'
+            f"{json.dumps(next_data_1)}</script>"
+            f'<script id="__NEXT_DATA__" type="application/json">'
+            f"{json.dumps(next_data_2)}</script>"
+        )
+        soup = BeautifulSoup(html, "html.parser")
+
+        inspector.inspect(soup, "https://www.nba.com/game/test")
+
+        events = [e for e in log.events if e.event_type == "next_data.discovered"]
+        assert len(events) == 2
+        assert events[0].data["data"] == next_data_1
+        assert events[1].data["data"] == next_data_2
+
 
 class TestNextDataInspectorEventPublishing:
     """Test NextDataInspector event publishing behavior."""
