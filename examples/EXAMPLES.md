@@ -9,6 +9,7 @@ Working examples demonstrating the event-driven crawler architecture. Each examp
 3. **html_link_example.py** - Link discovery from HTML tags (HTMLLinkInspector)
 4. **javascript_link_example.py** - Link discovery from JavaScript code (JavaScriptInspector)
 5. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
+6. **url_classifier_example.py** - URL classification with configuration-based rules (URLClassifier)
 
 ## Key Concepts
 

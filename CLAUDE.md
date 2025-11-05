@@ -37,13 +37,15 @@ See `docs/architecture.md` for detailed architecture documentation.
 - Poetry for dependency management
 - asyncio for concurrency
 - Playwright for browser automation
+- PyYAML for configuration management
 - Planned: BeautifulSoup, aiohttp
 
 ## Development
 
 - Dev dependencies: pytest, pytest-asyncio, pylint, black, flake8, isort, pytest-cov
 - Dev container configured (`.devcontainer/`)
-- Commit conventions documented in `docs/contributing.md`
+- Commit conventions documented in `docs/COMMITS.md`
+- Contributing guidelines in `docs/CONTRIBUTING.md`
 - **Important**: After adding Playwright dependency, run `sudo poetry run playwright install-deps` to install system libraries (already configured in `post-create-command.sh` for container rebuilds)
 
 ### Development Workflow
@@ -112,7 +114,7 @@ See `docs/architecture.md` for detailed architecture documentation.
     - 9 integration tests (real browser + blob storage)
     - 10/10 pylint score
 
-- ✅ Layer 3: Content Inspection (Partial)
+- ✅ Layer 3: Content Inspection (Complete)
   - DOMInspector ABC (base class for DOM-based inspectors)
     - Handles both inline HTML and blob references automatically
     - Integrated with BlobStore for retrieving large content
@@ -136,14 +138,30 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Deduplication of discovered URLs
     - 15 unit tests, 10/10 pylint score
 
+- ✅ Layer 4: URL Filter & Classification (Complete)
+  - URLClassifier (categorize discovered links)
+    - Configuration-based classification (YAML config file)
+    - API endpoint detection (domains, paths, extensions)
+    - CDN content classification (images, videos, static assets)
+    - Ignore rules for social media and external services
+    - Publishes api.discovered and cdn.discovered events
+    - External configuration at config/url_classification.yaml
+    - Tunable without code changes (add domains/paths/extensions)
+    - 18 unit tests, 95% coverage, 10/10 pylint score
+
 **Next Steps (Phase 1):**
-- Layer 4: URL Filter & Deduplication
-  - Pattern detection to avoid duplicate crawling
-  - API classification (distinguish APIs from regular URLs)
-  - Publish api.discovered events for confirmed API endpoints
 - Layer 5: Catalog (index of discovered data sources)
+  - API catalog with metadata (URL, source, discovered_from)
+  - Deduplication and grouping
+  - Export to JSON/CSV
 - Layer 6: Execution (orchestration, queue management, rate limiting)
+  - Queue management for discovered links
+  - Rate limiting and respectful crawling
+  - Priority-based crawling
 - Layer 7: Observability (progress monitoring, catalog export)
+  - Progress tracking and metrics
+  - Event replay for debugging
+  - Catalog export and reporting
 
 **Future Roadmap:**
 - **Phase 2/3:** Layer 2: BeautifulSoupEngine (static HTML fetching - deferred)

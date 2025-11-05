@@ -1,0 +1,52 @@
+# URL Classification Configuration
+#
+# This file defines patterns for classifying discovered URLs into categories.
+# Add or modify patterns here to tune URL classification without code changes.
+
+# API endpoints - URLs that provide data/JSON responses
+api:
+  # Exact domain matches (any path on these domains is an API)
+  domains:
+    - "data.nba.com"
+    - "api.nba.com"
+    - "core-api.nba.com"
+
+  # Regex patterns for precise URL matching
+  # Use raw regex strings - they will be compiled with re.compile()
+  patterns:
+    # stats.nba.com/stats/* endpoints (JSON APIs)
+    - "^https://stats\\.nba\\.com/stats/.*"
+
+    # API versioned paths on any nba.com subdomain
+    - "^https://[^/]+\\.nba\\.com/(api|v1|v2|v3)/.*"
+
+    # JSON files on CDN
+    - "^https://cdn\\.nba\\.com/.*\\.json$"
+
+    # Static JSON data files
+    - "^https://[^/]+\\.nba\\.com/.*\\.json$"
+
+# CDN content - Static assets and media
+cdn:
+  domains:
+    - "cdn.nba.com"
+    - "ak-static.cms.nba.com"
+
+  extensions:
+    - ".jpg"
+    - ".jpeg"
+    - ".png"
+    - ".gif"
+    - ".webp"
+    - ".mp4"
+    - ".css"
+    - ".js"
+
+# URLs to ignore - Social media and external services
+# Note: Domain matching automatically includes subdomains (e.g., "youtube.com" matches "www.youtube.com")
+ignore:
+  domains:
+    - "youtube.com"
+    - "facebook.com"
+    - "twitter.com"
+    - "instagram.com"
