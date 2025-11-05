@@ -127,11 +127,23 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Integrated with BlobStore for large JSON data (>4KB stored externally)
     - Backward compatible (works with or without BlobStore)
     - 15 unit tests, 10/10 pylint score
+  - JavaScriptInspector (discover links from JavaScript)
+    - Discovers fetch() calls, absolute URLs, relative API paths
+    - Parses inline <script> tags for URLs
+    - Regex patterns for /api/, /v1/, *.json endpoints
+    - Automatic URL resolution (relative to absolute)
+    - Publishes link.discovered events (consistent with HTMLLinkInspector)
+    - Deduplication of discovered URLs
+    - 15 unit tests, 10/10 pylint score
 
 **Next Steps (Phase 1):**
-- Layer 3: JavaScriptInspector (extract API endpoints from JavaScript)
-- Layer 4: URL Filter & Deduplication (pattern detection, avoid duplicate crawling)
+- Layer 4: URL Filter & Deduplication
+  - Pattern detection to avoid duplicate crawling
+  - API classification (distinguish APIs from regular URLs)
+  - Publish api.discovered events for confirmed API endpoints
 - Layer 5: Catalog (index of discovered data sources)
+- Layer 6: Execution (orchestration, queue management, rate limiting)
+- Layer 7: Observability (progress monitoring, catalog export)
 
 **Future Roadmap:**
 - **Phase 2/3:** Layer 2: BeautifulSoupEngine (static HTML fetching - deferred)

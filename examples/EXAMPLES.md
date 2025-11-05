@@ -6,8 +6,9 @@ Working examples demonstrating the event-driven crawler architecture. Each examp
 
 1. **basic_crawl.py** - Basic crawling with event subscription and replay
 2. **blob_storage_example.py** - Content-addressable storage for large HTML/JSON
-3. **html_link_example.py** - Link discovery with HTMLLinkInspector
-4. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
+3. **html_link_example.py** - Link discovery from HTML tags (HTMLLinkInspector)
+4. **javascript_link_example.py** - Link discovery from JavaScript code (JavaScriptInspector)
+5. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
 
 ## Key Concepts
 
