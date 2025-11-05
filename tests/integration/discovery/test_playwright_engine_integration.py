@@ -2,6 +2,7 @@
 
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.inmemory_event_log import InMemoryEventLog
+from nba_data_scout.storage.blob_store import BlobStore
 
 
 class TestPlaywrightEngineFetch:
@@ -118,5 +119,65 @@ class TestPlaywrightEngineDiscover:
         # Verify network events were published
         network_events = list(log.replay(["network.requested"]))
         assert len(network_events) > 0
+
+        await engine.stop()
+
+
+class TestPlaywrightEngineBlobStoreIntegration:
+    """Test PlaywrightEngine with BlobStore for large content."""
+
+    async def test_discover_stores_large_html_in_blob_store(self, tmp_path):
+        """discover() stores HTML >4KB in blob_store with reference in event."""
+        log = InMemoryEventLog()
+        blob_store = BlobStore(str(tmp_path / "blobs"))
+        engine = PlaywrightEngine(log, blob_store)
+        await engine.start()
+
+        await engine.discover("https://www.nba.com")
+
+        # Find dom.loaded event
+        dom_events = list(log.replay(["dom.loaded"]))
+        assert len(dom_events) == 1
+
+        dom_event = dom_events[0]
+        event_data = dom_event.data
+
+        # NBA.com is large (>4KB), should use blob_store
+        assert "html_ref" in event_data
+        assert "html" not in event_data  # Should NOT be inline
+        assert event_data["html_length"] > PlaywrightEngine.BLOB_THRESHOLD
+
+        # Verify reference structure
+        html_ref = event_data["html_ref"]
+        assert "hash" in html_ref
+        assert "path" in html_ref
+        assert "content_type" in html_ref
+        assert html_ref["content_type"] == "text/html"
+
+        # Verify content can be retrieved
+        retrieved_html = blob_store.retrieve(html_ref["hash"])
+        assert "nba" in retrieved_html.lower()
+
+        await engine.stop()
+
+    async def test_discover_without_blob_store_stores_inline(self):
+        """discover() without blob_store stores HTML inline (backward compatible)."""
+        log = InMemoryEventLog()
+        engine = PlaywrightEngine(log)  # No blob_store
+        await engine.start()
+
+        await engine.discover("https://www.nba.com")
+
+        # Find dom.loaded event
+        dom_events = list(log.replay(["dom.loaded"]))
+        assert len(dom_events) == 1
+
+        dom_event = dom_events[0]
+        event_data = dom_event.data
+
+        # Without blob_store, should be inline even if large
+        assert "html" in event_data
+        assert "html_ref" not in event_data
+        assert "nba" in event_data["html"].lower()
 
         await engine.stop()

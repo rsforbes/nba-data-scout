@@ -2,7 +2,32 @@
 
 Working examples demonstrating the event-driven crawler architecture. Each example includes detailed docstrings and inline comments.
 
-## Alternative Approaches
+## Available Examples
+
+1. **basic_crawl.py** - Basic crawling with event subscription and replay
+2. **blob_storage_example.py** - Content-addressable storage for large HTML/JSON
+3. **html_link_example.py** - Link discovery with HTMLLinkInspector
+4. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
+
+## Key Concepts
+
+### Blob Storage
+
+All examples use `BlobStore` for efficient storage of large content:
+- **Content-addressable**: SHA256 hashing for automatic deduplication
+- **Smart threshold**: Content >4KB stored externally, small content inline
+- **Event references**: Events contain `html_ref` (pointer) instead of full content
+- **Transparent retrieval**: Inspectors automatically handle blob vs inline
+
+```python
+from nba_data_scout.storage.blob_store import BlobStore
+
+blob_store = BlobStore("examples/output/blobs")
+engine = PlaywrightEngine(event_log, blob_store)  # Pass to engine
+inspector = HTMLLinkInspector(event_log, blob_store)  # Pass to inspectors
+```
+
+### Alternative Approaches
 
 All examples use `PlaywrightEngine` for browser-based crawling. For simpler use cases, you can fetch HTML directly with `urllib` or `requests` and manually publish `dom.loaded` events:
 

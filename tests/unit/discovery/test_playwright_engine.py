@@ -6,6 +6,7 @@ Playwright's internal implementation. Tests are organized by feature:
 - TestPlaywrightEngineInterface: Core interface compliance (DiscoveryEngine ABC)
 - TestPlaywrightEngineNetworkInterception: Network request interception API
 - TestPlaywrightEngineLegacyFetchMethod: Backward compatibility methods
+- TestPlaywrightEngineBlobStoreIntegration: BlobStore integration for large content
 
 Note: Actual Playwright browser behavior and event publishing are tested in
 integration tests (tests/integration/discovery/test_playwright_engine_integration.py).
@@ -13,6 +14,7 @@ integration tests (tests/integration/discovery/test_playwright_engine_integratio
 
 from nba_data_scout.discovery.discovery_engine import DiscoveryEngine
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
+from nba_data_scout.storage.blob_store import BlobStore
 from tests.fakes.fake_event_log import FakeEventLog
 
 
@@ -105,3 +107,27 @@ class TestPlaywrightEngineLegacyFetchMethod:
         engine = PlaywrightEngine(log)
         assert hasattr(engine, "fetch")
         assert callable(engine.fetch)
+
+
+class TestPlaywrightEngineBlobStoreIntegration:
+    """Test PlaywrightEngine integration with BlobStore."""
+
+    def test_can_be_instantiated_with_blob_store(self, tmp_path):
+        """PlaywrightEngine accepts optional blob_store parameter."""
+        log = FakeEventLog()
+        blob_store = BlobStore(str(tmp_path / "blobs"))
+        engine = PlaywrightEngine(log, blob_store)
+        assert engine is not None
+        assert engine.blob_store is blob_store
+
+    def test_can_be_instantiated_without_blob_store(self):
+        """PlaywrightEngine works without blob_store (backward compatible)."""
+        log = FakeEventLog()
+        engine = PlaywrightEngine(log)
+        assert engine is not None
+        assert engine.blob_store is None
+
+    def test_has_blob_threshold_constant(self):
+        """PlaywrightEngine defines BLOB_THRESHOLD constant."""
+        assert hasattr(PlaywrightEngine, "BLOB_THRESHOLD")
+        assert PlaywrightEngine.BLOB_THRESHOLD == 4096  # 4KB

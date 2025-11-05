@@ -1,11 +1,12 @@
 """Playwright-based discovery engine for fetching web content."""
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from playwright.async_api import Request, async_playwright
 
 from nba_data_scout.discovery.discovery_engine import DiscoveryEngine
 from nba_data_scout.event_log.event_log import EventLog
+from nba_data_scout.storage.blob_store import BlobStore
 
 
 class PlaywrightEngine(DiscoveryEngine):
@@ -17,14 +18,20 @@ class PlaywrightEngine(DiscoveryEngine):
     - dom.loaded: When HTML content is loaded
     - crawl.completed: When fetch completes successfully
     - crawl.failed: When fetch fails
+
+    Large content (>4KB) is automatically stored in BlobStore if provided,
+    with only a reference stored in the event log.
     """
 
-    def __init__(self, event_log: EventLog):
+    BLOB_THRESHOLD = 4096  # 4KB - store content larger than this in blob_store
+
+    def __init__(self, event_log: EventLog, blob_store: Optional[BlobStore] = None):
         super().__init__(event_log)
         self.browser = None
         self._playwright = None
         self._page = None
         self._intercepted_requests: List[Dict[str, Any]] = []
+        self.blob_store = blob_store
 
     async def start(self):
         """Start the Playwright browser."""
@@ -56,10 +63,23 @@ class PlaywrightEngine(DiscoveryEngine):
             await self._page.goto(url)
             html = await self._page.content()
 
+            # Prepare DOM loaded event data
+            html_size = len(html.encode("utf-8"))
+            event_data: Dict[str, Any] = {
+                "url": url,
+                "html_length": html_size,
+            }
+
+            # Store large HTML in blob_store if available
+            if self.blob_store and html_size > self.BLOB_THRESHOLD:
+                content_ref = self.blob_store.store(html, "text/html")
+                event_data["html_ref"] = content_ref
+            else:
+                # Store inline for small content or when no blob_store
+                event_data["html"] = html
+
             # Publish DOM loaded event
-            self.log.append(
-                "dom.loaded", {"url": url, "html": html, "html_length": len(html)}
-            )
+            self.log.append("dom.loaded", event_data)
 
             self.log.append("crawl.completed", {"url": url})
 

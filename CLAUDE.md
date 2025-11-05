@@ -93,25 +93,45 @@ See `docs/architecture.md` for detailed architecture documentation.
     - InMemoryEventLog (in-memory storage with pub/sub)
     - FileEventLog (durable JSONL storage with pub/sub)
     - FakeEventLog (test double for testing isolation)
-  - 44 tests (4 Event + 40 EventLog), 100% coverage, 10/10 pylint score
+  - BlobStore (content-addressable storage for large content)
+    - SHA256-based deduplication (same content = same hash)
+    - 2-char prefix sharding (prevents filesystem slowdown)
+    - Automatic size-based threshold (4KB)
+    - Structured references with metadata (hash, path, content_type, size)
+    - Idempotent writes (safe to store same content multiple times)
+  - 65 tests (4 Event + 40 EventLog + 17 BlobStore + 4 BlobStore integration), 10/10 pylint score
 
 - ✅ Layer 2: Discovery Engines (Partial)
   - DiscoveryEngine ABC (abstract base class for all engines)
   - PlaywrightEngine (browser automation + network interception)
     - Implements DiscoveryEngine ABC
     - Publishes events: crawl.started, dom.loaded, network.requested, crawl.completed, crawl.failed
-    - 12 unit tests (public API only)
-    - 7 integration tests (real browser behavior)
+    - Integrated with BlobStore for large HTML (>4KB stored externally)
+    - Backward compatible (works with or without BlobStore)
+    - 15 unit tests (public API + blob integration)
+    - 9 integration tests (real browser + blob storage)
     - 10/10 pylint score
 
-- [DONE] Layer 3: Content Inspection (Partial)
+- ✅ Layer 3: Content Inspection (Partial)
+  - DOMInspector ABC (base class for DOM-based inspectors)
+    - Handles both inline HTML and blob references automatically
+    - Integrated with BlobStore for retrieving large content
   - HTMLLinkInspector (discover links from HTML)
     - Subscribes to dom.loaded events
     - Inspects <a href>, <script src>, <link href> tags
     - Publishes link.discovered events with source metadata
     - Registry pattern (LINK_INSPECTORS) for extensibility
     - 14 unit tests, 100% coverage, 10/10 pylint score
+  - NextDataInspector (extract Next.js __NEXT_DATA__ blocks)
+    - Handles multiple __NEXT_DATA__ blocks per page
+    - Integrated with BlobStore for large JSON data (>4KB stored externally)
+    - Backward compatible (works with or without BlobStore)
+    - 15 unit tests, 10/10 pylint score
 
-**Next Steps:**
-- Layer 2: BeautifulSoupEngine (static HTML fetching)
-- Layer 3: NextDataInspector, JavaScriptInspector
+**Next Steps (Phase 1):**
+- Layer 3: JavaScriptInspector (extract API endpoints from JavaScript)
+- Layer 4: URL Filter & Deduplication (pattern detection, avoid duplicate crawling)
+- Layer 5: Catalog (index of discovered data sources)
+
+**Future Roadmap:**
+- **Phase 2/3:** Layer 2: BeautifulSoupEngine (static HTML fetching - deferred)

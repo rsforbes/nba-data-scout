@@ -5,6 +5,7 @@ This example demonstrates:
 - HTMLLinkInspector discovering links from <a>, <script>, <link> tags
 - How inspectors subscribe to events (dom.loaded) and publish discoveries
   (link.discovered)
+- BlobStore integration for retrieving large HTML content
 - Grouping results by source type
 
 Key Concepts:
@@ -12,9 +13,11 @@ Key Concepts:
 - Link discovery from multiple HTML element types
 - Event replay with filtering by type
 - Real-time event monitoring during crawl
+- Automatic handling of blob references vs inline HTML
 
 Output:
 - Event log written to: examples/output/html_link_events.jsonl
+- Large HTML stored in: examples/output/blobs/
 - Console shows links as discovered, then summary by source type
 """
 
@@ -24,15 +27,21 @@ from pathlib import Path
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.file_event_log import FileEventLog
 from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
+from nba_data_scout.storage.blob_store import BlobStore
 
 
 async def main():
     """Crawl NBA.com and discover links in real-time."""
-    log_file = Path(__file__).parent / "output" / "html_link_events.jsonl"
-    print(f"Event log: {log_file}\n")
+    output_dir = Path(__file__).parent / "output"
+    log_file = output_dir / "html_link_events.jsonl"
+    blob_dir = output_dir / "blobs"
 
-    # Create durable event log (stores events to file)
+    print(f"Event log: {log_file}")
+    print(f"Blob storage: {blob_dir}\n")
+
+    # Create durable event log and blob store
     event_log = FileEventLog(str(log_file))
+    blob_store = BlobStore(str(blob_dir))
 
     # Subscribe to see links as they're discovered in real-time
     event_log.subscribe(
@@ -40,11 +49,11 @@ async def main():
         lambda e: print(f"[{e.data['source']}] {e.data['url']}"),
     )
 
-    # Wire up components - inspector automatically subscribes to "dom.loaded"
-    _ = HTMLLinkInspector(event_log)
+    # Wire up components - inspector needs blob_store to retrieve HTML
+    _ = HTMLLinkInspector(event_log, blob_store)
 
-    # Create browser engine
-    engine = PlaywrightEngine(event_log)
+    # Create browser engine with blob storage
+    engine = PlaywrightEngine(event_log, blob_store)
 
     # Start browser and crawl
     await engine.start()
