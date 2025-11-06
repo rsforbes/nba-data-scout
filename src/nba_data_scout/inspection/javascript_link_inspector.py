@@ -12,16 +12,26 @@ from nba_data_scout.inspection.dom_inspector import DOMInspector
 class JavascriptLinkInspector(DOMInspector):
     """Inspects JavaScript content and publishes link.discovered events.
 
+    Extracts ALL URLs from JavaScript code (inline or external .js files).
+    Does NOT filter - URLClassifier determines which are APIs, CDN, etc.
+
     Subscribes to dom.loaded events and extracts URLs from:
     - fetch() calls
     - Absolute URLs (http://, https://)
-    - Relative API paths (/api/, /v1/, etc.)
-    - JSON endpoints (*.json)
+    - Relative paths starting with /
+
+    Skips:
+    - External scripts (src="...") - only inspects inline scripts
+    - __NEXT_DATA__ blocks (id="__NEXT_DATA__") - handled by NextDataInspector
+    - JSON data blocks (type="application/json") - not executable JavaScript
 
     Deduplicates discovered URLs and resolves relative paths to absolute URLs.
 
     Publishes:
-    - link.discovered: When a URL is discovered in JavaScript
+    - link.discovered: When ANY URL is discovered in JavaScript
+
+    Note: External .js file inspection will be added when queue management
+    is implemented.
     """
 
     # Regex patterns for different URL formats in JavaScript
@@ -30,11 +40,8 @@ class JavascriptLinkInspector(DOMInspector):
         (r'fetch\s*\(\s*[\'"`]([^\'"`]+)[\'"`]', "js_fetch"),
         # Absolute URLs: https://... or http://...
         (r'["\']((https?://[^\s"\'<>]+))["\']', "js_absolute"),
-        # Relative API paths: "/api/..." or "/v1/..." or "*.json"
-        (
-            r'["\'](((/api/|/v1/|/v2/|/v3/)[^\s"\'<>]+)|([^\s"\'<>]+\.json))["\']',
-            "js_api_path",
-        ),
+        # Relative paths: Any path starting with / (not filtered for /api/)
+        (r'["\'](/[^\s"\'<>]+)["\']', "js_path"),
     ]
 
     def inspect(self, soup: BeautifulSoup, url: str) -> None:
@@ -52,6 +59,13 @@ class JavascriptLinkInspector(DOMInspector):
         for script_tag in script_tags:
             # Skip external scripts (src attribute) - we only inspect inline scripts
             if script_tag.get("src"):
+                continue
+
+            # Skip __NEXT_DATA__ blocks (handled by NextDataInspector)
+            if (
+                script_tag.get("id") == "__NEXT_DATA__"
+                or script_tag.get("type") == "application/json"
+            ):
                 continue
 
             script_content = script_tag.string

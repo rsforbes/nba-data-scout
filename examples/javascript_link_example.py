@@ -1,17 +1,17 @@
 """Example: Link discovery from JavaScript with JavascriptLinkInspector.
 
 This example demonstrates:
-- JavascriptLinkInspector extracting links from JavaScript code
-- Discovering fetch() calls, absolute URLs, and relative API paths
+- JavascriptLinkInspector extracting ALL links from JavaScript code
+- Discovering fetch() calls, absolute URLs, and relative paths
 - Event-driven link discovery (consistent with HTMLLinkInspector)
-- Grouping results by source type (js_fetch, js_absolute, js_api_path)
+- Grouping results by source type (js_fetch, js_absolute, js_path)
 
 Key Concepts:
-- JavaScript parsing for URLs/links
+- JavaScript parsing for URLs/links (extracts ALL, doesn't filter)
 - Deduplication of discovered links
 - Source tracking (how each link was discovered)
 - Automatic resolution of relative to absolute URLs
-- Later filtering can classify which links are APIs vs regular URLs
+- URLClassifier handles filtering (APIs, CDN, etc.) - not the inspector
 
 Output:
 - Event log written to: examples/output/javascript_link_events.jsonl

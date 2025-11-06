@@ -100,8 +100,8 @@ class TestJavascriptLinkInspectorExtraction:
         assert len(events) == 1
         assert "core-api.nba.com" in events[0].data["url"]
 
-    def test_extracts_api_paths(self):
-        """Extracts relative API paths."""
+    def test_extracts_relative_paths(self):
+        """Extracts relative paths (any path starting with /)."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
@@ -121,6 +121,33 @@ class TestJavascriptLinkInspectorExtraction:
         events = [e for e in log.events if e.event_type == "link.discovered"]
         assert len(events) == 1
         assert events[0].data["url"] == "https://www.nba.com/api/v1/players"
+
+    def test_extracts_non_api_paths(self):
+        """Extracts ALL paths, not just API paths."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
+        )
+
+        log = FakeEventLog()
+        inspector = JavascriptLinkInspector(log)
+
+        html = """
+        <script>
+        const image = "/static/images/logo.png";
+        const script = "/js/bundle.js";
+        const style = "/css/theme.css";
+        </script>
+        """
+        soup = BeautifulSoup(html, "html.parser")
+
+        inspector.inspect(soup, "https://www.nba.com")
+
+        events = [e for e in log.events if e.event_type == "link.discovered"]
+        assert len(events) == 3
+        urls = [e.data["url"] for e in events]
+        assert "https://www.nba.com/static/images/logo.png" in urls
+        assert "https://www.nba.com/js/bundle.js" in urls
+        assert "https://www.nba.com/css/theme.css" in urls
 
     def test_handles_multiple_scripts(self):
         """Extracts from multiple script tags."""
@@ -147,8 +174,8 @@ class TestJavascriptLinkInspectorExtraction:
         assert "https://api1.nba.com/data" in urls
         assert "https://api2.nba.com/stats" in urls
 
-    def test_skips_page_without_apis(self):
-        """Skips pages with no API endpoints."""
+    def test_skips_page_without_urls(self):
+        """Skips pages with no URLs to extract."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
@@ -190,12 +217,63 @@ class TestJavascriptLinkInspectorExtraction:
         events = [e for e in log.events if e.event_type == "link.discovered"]
         assert len(events) == 1  # Deduplicated
 
+    def test_skips_next_data_blocks(self):
+        """Skips __NEXT_DATA__ blocks (handled by NextDataInspector)."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
+        )
+
+        log = FakeEventLog()
+        inspector = JavascriptLinkInspector(log)
+
+        html = """
+        <html>
+        <script id="__NEXT_DATA__" type="application/json">
+        {"url": "https://nbaexperiences.com", "api": "https://api.nba.com/v1/test"}
+        </script>
+        <script>
+        fetch("https://stats.nba.com/stats/playergamelog");
+        </script>
+        </html>
+        """
+        soup = BeautifulSoup(html, "html.parser")
+
+        inspector.inspect(soup, "https://www.nba.com")
+
+        events = [e for e in log.events if e.event_type == "link.discovered"]
+        assert len(events) == 1
+        assert events[0].data["url"] == "https://stats.nba.com/stats/playergamelog"
+        assert "nbaexperiences.com" not in events[0].data["url"]
+
+    def test_skips_application_json_scripts(self):
+        """Skips any script with type=application/json."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
+        )
+
+        log = FakeEventLog()
+        inspector = JavascriptLinkInspector(log)
+
+        html = """
+        <html>
+        <script type="application/json">
+        {"url": "https://should-be-skipped.com"}
+        </script>
+        </html>
+        """
+        soup = BeautifulSoup(html, "html.parser")
+
+        inspector.inspect(soup, "https://www.nba.com")
+
+        events = [e for e in log.events if e.event_type == "link.discovered"]
+        assert len(events) == 0
+
 
 class TestJavascriptLinkInspectorPatterns:
-    """Test different API URL pattern detection."""
+    """Test different URL pattern detection."""
 
     def test_extracts_nba_api_patterns(self):
-        """Extracts NBA.com API patterns."""
+        """Extracts NBA.com URL patterns."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
@@ -266,8 +344,8 @@ class TestJavascriptLinkInspectorPatterns:
 class TestJavascriptLinkInspectorEventPublishing:
     """Test event publishing behavior."""
 
-    def test_publishes_api_discovered_events(self):
-        """Publishes link.discovered events when APIs found."""
+    def test_publishes_link_discovered_events(self):
+        """Publishes link.discovered events when URLs found."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
