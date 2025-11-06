@@ -2,14 +2,25 @@
 
 Working examples demonstrating the event-driven crawler architecture. Each example includes detailed docstrings and inline comments.
 
+## Simple API (Recommended)
+
+**scout_example.py** - Simple crawling with Scout orchestrator
+- Scout automatically wires all components together
+- Minimal configuration via ScoutConfig
+- Recommended for most use cases
+
 ## Available Examples
 
-1. **basic_crawl.py** - Basic crawling with event subscription and replay
-2. **blob_storage_example.py** - Content-addressable storage for large HTML/JSON
-3. **html_link_example.py** - Link discovery from HTML tags (HTMLLinkInspector)
-4. **javascript_link_example.py** - Link discovery from JavaScript code (JavaScriptInspector)
-5. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
-6. **url_classifier_example.py** - URL classification with configuration-based rules (URLClassifier)
+### Getting Started
+1. **scout_example.py** - Simple crawling with Scout orchestrator (START HERE)
+2. **basic_crawl.py** - Basic crawling with event subscription and replay
+
+### Advanced - Manual Component Wiring
+3. **blob_storage_example.py** - Content-addressable storage for large HTML/JSON
+4. **html_link_example.py** - Link discovery from HTML tags (HTMLLinkInspector)
+5. **javascript_link_example.py** - Link discovery from JavaScript code (JavaScriptInspector)
+6. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
+7. **url_classifier_example.py** - URL classification with configuration-based rules (URLClassifier)
 
 ## Key Concepts
 

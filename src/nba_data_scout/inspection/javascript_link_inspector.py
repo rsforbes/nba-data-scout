@@ -1,4 +1,4 @@
-"""JavaScript inspector for extracting links from script tags."""
+"""JavaScript link inspector for extracting links from script tags."""
 
 import re
 from typing import Set
@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 from nba_data_scout.inspection.dom_inspector import DOMInspector
 
 
-class JavaScriptInspector(DOMInspector):
+class JavascriptLinkInspector(DOMInspector):
     """Inspects JavaScript content and publishes link.discovered events.
 
     Subscribes to dom.loaded events and extracts URLs from:

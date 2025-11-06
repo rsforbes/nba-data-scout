@@ -1,11 +1,11 @@
 """
-Unit tests for JavaScriptInspector.
+Unit tests for JavascriptLinkInspector.
 
 Tests are organized by feature:
-- TestJavaScriptInspectorInterface: Basic interface and setup
-- TestJavaScriptInspectorExtraction: Link extraction from JavaScript
-- TestJavaScriptInspectorPatterns: Different URL patterns
-- TestJavaScriptInspectorEventPublishing: Event publishing behavior
+- TestJavascriptLinkInspectorInterface: Basic interface and setup
+- TestJavascriptLinkInspectorExtraction: Link extraction from JavaScript
+- TestJavascriptLinkInspectorPatterns: Different URL patterns
+- TestJavascriptLinkInspectorEventPublishing: Event publishing behavior
 """
 
 from bs4 import BeautifulSoup
@@ -13,53 +13,53 @@ from bs4 import BeautifulSoup
 from tests.fakes.fake_event_log import FakeEventLog
 
 
-class TestJavaScriptInspectorInterface:
-    """Test JavaScriptInspector interface and setup."""
+class TestJavascriptLinkInspectorInterface:
+    """Test JavascriptLinkInspector interface and setup."""
 
     def test_can_be_instantiated(self):
-        """JavaScriptInspector can be instantiated with event_log."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        """JavascriptLinkInspector can be instantiated with event_log."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
         assert inspector is not None
 
     def test_subscribes_to_dom_loaded(self):
-        """JavaScriptInspector subscribes to dom.loaded events."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        """JavascriptLinkInspector subscribes to dom.loaded events."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        _ = JavaScriptInspector(log)
+        _ = JavascriptLinkInspector(log)
 
         assert "dom.loaded" in log.subscribers
         assert len(log.subscribers["dom.loaded"]) >= 1
 
     def test_stores_event_log_reference(self):
-        """JavaScriptInspector stores reference to event log."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        """JavascriptLinkInspector stores reference to event log."""
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
         assert inspector.log is log
 
 
-class TestJavaScriptInspectorExtraction:
+class TestJavascriptLinkInspectorExtraction:
     """Test link extraction from JavaScript."""
 
     def test_extracts_fetch_urls(self):
         """Extracts URLs from fetch() calls."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <html>
@@ -80,12 +80,12 @@ class TestJavaScriptInspectorExtraction:
 
     def test_extracts_absolute_urls(self):
         """Extracts absolute HTTP/HTTPS URLs."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -102,12 +102,12 @@ class TestJavaScriptInspectorExtraction:
 
     def test_extracts_api_paths(self):
         """Extracts relative API paths."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -124,12 +124,12 @@ class TestJavaScriptInspectorExtraction:
 
     def test_handles_multiple_scripts(self):
         """Extracts from multiple script tags."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <html>
@@ -149,12 +149,12 @@ class TestJavaScriptInspectorExtraction:
 
     def test_skips_page_without_apis(self):
         """Skips pages with no API endpoints."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <html>
@@ -170,12 +170,12 @@ class TestJavaScriptInspectorExtraction:
 
     def test_deduplicates_same_url(self):
         """Deduplicates same URL found multiple times."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -191,17 +191,17 @@ class TestJavaScriptInspectorExtraction:
         assert len(events) == 1  # Deduplicated
 
 
-class TestJavaScriptInspectorPatterns:
+class TestJavascriptLinkInspectorPatterns:
     """Test different API URL pattern detection."""
 
     def test_extracts_nba_api_patterns(self):
         """Extracts NBA.com API patterns."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -220,12 +220,12 @@ class TestJavaScriptInspectorPatterns:
 
     def test_extracts_json_endpoints(self):
         """Extracts .json endpoints."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -242,12 +242,12 @@ class TestJavaScriptInspectorPatterns:
 
     def test_extracts_api_with_query_params(self):
         """Extracts APIs with query parameters."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        inspector = JavaScriptInspector(log)
+        inspector = JavascriptLinkInspector(log)
 
         html = """
         <script>
@@ -263,17 +263,17 @@ class TestJavaScriptInspectorPatterns:
         assert "season=2024" in events[0].data["url"]
 
 
-class TestJavaScriptInspectorEventPublishing:
+class TestJavascriptLinkInspectorEventPublishing:
     """Test event publishing behavior."""
 
     def test_publishes_api_discovered_events(self):
         """Publishes link.discovered events when APIs found."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        _ = JavaScriptInspector(log)
+        _ = JavascriptLinkInspector(log)
 
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'
         log.append("dom.loaded", {"url": "https://www.nba.com", "html": html})
@@ -283,12 +283,12 @@ class TestJavaScriptInspectorEventPublishing:
 
     def test_event_contains_required_fields(self):
         """link.discovered events contain required fields."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        _ = JavaScriptInspector(log)
+        _ = JavascriptLinkInspector(log)
 
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'
         log.append("dom.loaded", {"url": "https://www.nba.com", "html": html})
@@ -300,12 +300,12 @@ class TestJavaScriptInspectorEventPublishing:
 
     def test_event_includes_discovered_from_url(self):
         """Events include the page URL where API was discovered."""
-        from nba_data_scout.inspection.javascript_inspector import (
-            JavaScriptInspector,
+        from nba_data_scout.inspection.javascript_link_inspector import (
+            JavascriptLinkInspector,
         )
 
         log = FakeEventLog()
-        _ = JavaScriptInspector(log)
+        _ = JavascriptLinkInspector(log)
 
         page_url = "https://www.nba.com/game/123"
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'

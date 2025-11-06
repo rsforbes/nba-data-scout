@@ -146,18 +146,37 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Ignore rules for social media and external services
     - Publishes api.discovered and cdn.discovered events
     - External configuration at config/url_classification.yaml
-    - Tunable without code changes (add domains/paths/extensions)
-    - 18 unit tests, 95% coverage, 10/10 pylint score
+    - Tunable without code changes (add domains/patterns/extensions)
+    - Regex-based patterns for precise URL matching
+    - 18 unit tests, 93% coverage, 10/10 pylint score
+
+- ✅ Layer 6: Execution - Scout Orchestrator (Partial)
+  - Scout (high-level API that wires all components together)
+    - Simple API: `Scout(seed_urls, config).discover()`
+    - Auto-creates EventLog, BlobStore, Engine, Inspectors, Classifier
+    - Configuration-driven architecture (YAML + .env + environment variables)
+    - Component registries (ENGINES, INSPECTORS) for extensibility
+    - Dynamic component loading based on config
+    - 28 unit tests, 100% coverage, 10/10 pylint score
+  - ScoutConfig (flexible configuration system)
+    - YAML files for version-controlled defaults (config/scout_config.yaml)
+    - .env files for environment-specific overrides (gitignored)
+    - Environment variables for runtime overrides (SCOUT_* variables)
+    - Priority: env vars > .env > YAML > defaults
+    - Validation for engines, inspectors, and settings
+    - 16 unit tests, 98% coverage, 10/10 pylint score
+  - **Still needed**: Queue management, link following, rate limiting, deduplication
 
 **Next Steps (Phase 1):**
 - Layer 5: Catalog (index of discovered data sources)
   - API catalog with metadata (URL, source, discovered_from)
   - Deduplication and grouping
   - Export to JSON/CSV
-- Layer 6: Execution (orchestration, queue management, rate limiting)
+- Layer 6: Execution (complete remaining features)
   - Queue management for discovered links
+  - Link following with depth control
+  - Deduplication filtering (pattern-based)
   - Rate limiting and respectful crawling
-  - Priority-based crawling
 - Layer 7: Observability (progress monitoring, catalog export)
   - Progress tracking and metrics
   - Event replay for debugging

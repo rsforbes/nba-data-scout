@@ -31,7 +31,7 @@ from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.file_event_log import FileEventLog
 from nba_data_scout.filtering.url_classifier import URLClassifier
 from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
-from nba_data_scout.inspection.javascript_inspector import JavaScriptInspector
+from nba_data_scout.inspection.javascript_link_inspector import JavascriptLinkInspector
 from nba_data_scout.storage.blob_store import BlobStore
 
 
@@ -61,7 +61,7 @@ async def main():
 
     # Wire up components - all subscribe to events automatically
     _ = HTMLLinkInspector(event_log, blob_store)
-    _ = JavaScriptInspector(event_log, blob_store)
+    _ = JavascriptLinkInspector(event_log, blob_store)
     _ = URLClassifier(event_log)  # Loads config/url_classification.yaml
 
     # Create browser engine with blob storage

@@ -1,0 +1,57 @@
+# Scout Configuration - Default Settings
+#
+# This file defines the default configuration for Scout crawler.
+# Settings can be overridden via:
+# 1. .env file (environment-specific settings)
+# 2. ScoutConfig constructor arguments (programmatic overrides)
+
+# Component Registry - maps component names to Python classes
+# Convention: {name} → nba_data_scout.{category}.{name}_{type}.{NameClass}
+registry:
+  engines:
+    playwright: "playwright_engine.PlaywrightEngine"
+    # beautifulsoup: "beautifulsoup_engine.BeautifulSoupEngine"  # Future
+
+  inspectors:
+    html_link: "html_link_inspector.HTMLLinkInspector"
+    javascript_link: "javascript_link_inspector.JavascriptLinkInspector"
+    next_data: "next_data_inspector.NextDataInspector"
+
+# Discovery settings
+discovery:
+  # Discovery engine to use
+  engine: "playwright"
+  # "beautifulsoup"  # Future option
+
+  # Inspectors to enable (discovers links/data from pages)
+  inspectors:
+    - "html_link"         # HTML link inspector
+    - "javascript_link"   # JavaScript link inspector
+    - "next_data"         # Next.js __NEXT_DATA__ inspector
+
+  # Crawl depth settings
+  max_depth: 0         # 0 = seed URLs only, 1 = seed + links, etc.
+  follow_links: false  # Whether to follow discovered links
+
+# Filtering settings
+filtering:
+  # Enable URL classification
+  enable_classifier: true
+
+  # URL classification config file
+  classifier_config: "config/url_classification.yaml"
+
+# Storage settings
+storage:
+  # Event log type ("file" or "memory")
+  event_log_type: "file"
+
+  # Event log filename (relative to output_dir)
+  event_log_path: "events.jsonl"
+
+  # Blob storage directory (relative to output_dir)
+  blob_store_path: "blobs"
+
+  # Output directory for all Scout data
+  # Can be overridden via SCOUT_OUTPUT_DIR environment variable
+  output_dir: "./scout_output"

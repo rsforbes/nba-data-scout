@@ -1,7 +1,7 @@
-"""Example: Link discovery from JavaScript with JavaScriptInspector.
+"""Example: Link discovery from JavaScript with JavascriptLinkInspector.
 
 This example demonstrates:
-- JavaScriptInspector extracting links from JavaScript code
+- JavascriptLinkInspector extracting links from JavaScript code
 - Discovering fetch() calls, absolute URLs, and relative API paths
 - Event-driven link discovery (consistent with HTMLLinkInspector)
 - Grouping results by source type (js_fetch, js_absolute, js_api_path)
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.file_event_log import FileEventLog
-from nba_data_scout.inspection.javascript_inspector import JavaScriptInspector
+from nba_data_scout.inspection.javascript_link_inspector import JavascriptLinkInspector
 from nba_data_scout.storage.blob_store import BlobStore
 
 
@@ -47,7 +47,7 @@ async def main():
     )
 
     # Wire up components - inspector automatically subscribes to "dom.loaded"
-    _ = JavaScriptInspector(event_log, blob_store)
+    _ = JavascriptLinkInspector(event_log, blob_store)
 
     # Create browser engine with blob storage
     engine = PlaywrightEngine(event_log, blob_store)

@@ -120,6 +120,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for complete technical details.
 ```python
 from nba_data_scout import Scout, ScoutConfig
 
+# Option 1: Direct config
 scout = Scout(
     seed_urls=["https://www.nba.com"],
     config=ScoutConfig(
@@ -128,9 +129,25 @@ scout = Scout(
     )
 )
 
+# Option 2: Load from config files (YAML + .env)
+scout = Scout(seed_urls=["https://www.nba.com"])  # Uses config/scout_config.yaml + .env
+
+# Option 3: Custom config file paths
+scout = Scout(
+    seed_urls=["https://www.nba.com"],
+    config_path="config/custom.yaml",
+    env_path=".env.production"
+)
+
 catalog = await scout.discover()
 catalog.to_json("pass1_main_page.json")
 ```
+
+**Configuration Options**:
+- **YAML files** - Version-controlled defaults (e.g., `config/scout_config.yaml`)
+- **.env files** - Environment-specific overrides (gitignored)
+- **Environment variables** - Runtime overrides (`SCOUT_*` variables)
+- **Priority**: env vars > .env > YAML > defaults
 
 **Pass 2: Human Review & Selection**
 - Developer reviews `pass1_main_page.json`
