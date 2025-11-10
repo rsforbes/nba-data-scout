@@ -66,9 +66,9 @@ class Scout:
         output_dir = Path(self.config.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Create event log and blob store
-        log_path = output_dir / "events.jsonl"
-        blob_path = output_dir / "blobs"
+        # Create event log and blob store using configurable paths
+        log_path = output_dir / self.config.event_log_path
+        blob_path = output_dir / self.config.blob_store_path
 
         self.event_log = FileEventLog(str(log_path))
         self.blob_store = BlobStore(str(blob_path))

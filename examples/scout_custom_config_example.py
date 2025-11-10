@@ -35,8 +35,10 @@ async def example_minimal_config():
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
-            output_dir="examples/output/scout_minimal",
-            inspectors=["html"],  # Only HTML, skip JS/NextData
+            output_dir="examples/output",
+            event_log_path="scout_custom_minimal.jsonl",
+            blob_store_path="blobs",
+            inspectors=["html_link"],  # Only HTML, skip JS/NextData
             enable_classifier=False,  # Skip URL classification
         ),
     )
@@ -66,8 +68,10 @@ async def example_selective_inspectors():
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
-            output_dir="examples/output/scout_selective",
-            inspectors=["html", "javascript"],  # Skip nextdata
+            output_dir="examples/output",
+            event_log_path="scout_custom_selective.jsonl",
+            blob_store_path="blobs",
+            inspectors=["html_link", "javascript_link"],  # Skip nextdata
             enable_classifier=True,
         ),
     )
@@ -97,7 +101,9 @@ async def example_full_config():
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
-            output_dir="examples/output/scout_full",
+            output_dir="examples/output",
+            event_log_path="scout_custom_full.jsonl",
+            blob_store_path="blobs",
             # Defaults: all inspectors, classifier enabled
         ),
     )

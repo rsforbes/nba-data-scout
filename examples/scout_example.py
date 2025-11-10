@@ -12,8 +12,8 @@ Key Concepts:
 Compare this to other examples that manually wire components (advanced usage).
 
 Output:
-- Event log: scout_output/events.jsonl
-- Blob storage: scout_output/blobs/
+- Event log: examples/output/scout_events.jsonl
+- Blob storage: examples/output/blobs/
 - Console shows discovered APIs and links
 """
 
@@ -32,7 +32,9 @@ async def main():
         config=ScoutConfig(
             max_depth=0,  # Only crawl seed URL (don't follow links)
             follow_links=False,
-            output_dir="examples/output/scout_output",
+            output_dir="examples/output",
+            event_log_path="scout_events.jsonl",
+            blob_store_path="blobs",  # Shared across all examples
         ),
     )
 

@@ -30,6 +30,7 @@ import asyncio
 import os
 from pathlib import Path
 
+from nba_data_scout.config import ScoutConfig
 from nba_data_scout.scout import Scout
 
 
@@ -37,10 +38,19 @@ async def example_default_config():
     """Load from default config/scout_config.yaml."""
     print("=== Example 1: Default Configuration ===")
     print("Loads from config/scout_config.yaml + .env (if exists)")
+    print("(output_dir overridden for examples)")
     print()
 
-    # No config arguments - uses defaults
-    scout = Scout(seed_urls=["https://example.com"])
+    # Uses defaults from config/scout_config.yaml
+    # Override paths to keep example output in examples/output
+    scout = Scout(
+        seed_urls=["https://example.com"],
+        config=ScoutConfig(
+            output_dir="examples/output",
+            event_log_path="scout_config_defaults.jsonl",
+            blob_store_path="blobs",  # Shared
+        ),
+    )
 
     print(f"Max depth: {scout.config.max_depth}")
     print(f"Output dir: {scout.config.output_dir}")
@@ -67,7 +77,7 @@ async def example_custom_yaml():
 discovery:
   engine: "playwright"
   inspectors:
-    - "html"
+    - "html_link"
   max_depth: 2
   follow_links: true
 
@@ -75,7 +85,9 @@ filtering:
   enable_classifier: false
 
 storage:
-  output_dir: "examples/output/scout_custom_yaml"
+  output_dir: "examples/output"
+  event_log_path: "scout_config_custom_yaml.jsonl"
+  blob_store_path: "blobs"
 """
     )
 
@@ -110,7 +122,9 @@ discovery:
   follow_links: false
 
 storage:
-  output_dir: "examples/output/scout_yaml"
+  output_dir: "examples/output"
+  event_log_path: "scout_config_yaml.jsonl"
+  blob_store_path: "blobs"
 """
     )
 
@@ -120,7 +134,7 @@ storage:
         """
 SCOUT_MAX_DEPTH=3
 SCOUT_FOLLOW_LINKS=true
-SCOUT_OUTPUT_DIR=examples/output/scout_env
+SCOUT_EVENT_LOG_PATH=scout_config_env.jsonl
 """
     )
 
@@ -157,7 +171,9 @@ discovery:
   max_depth: 0
 
 storage:
-  output_dir: "examples/output/scout_yaml2"
+  output_dir: "examples/output"
+  event_log_path: "scout_config_yaml2.jsonl"
+  blob_store_path: "blobs"
 """
     )
 
@@ -166,13 +182,13 @@ storage:
     env_file.write_text(
         """
 SCOUT_MAX_DEPTH=3
-SCOUT_OUTPUT_DIR=examples/output/scout_env2
+SCOUT_EVENT_LOG_PATH=scout_config_env2.jsonl
 """
     )
 
     # Set environment variable (highest priority)
     os.environ["SCOUT_MAX_DEPTH"] = "5"
-    os.environ["SCOUT_OUTPUT_DIR"] = "examples/output/scout_envvar"
+    os.environ["SCOUT_EVENT_LOG_PATH"] = "scout_config_envvar.jsonl"
 
     # Load from both files
     scout = Scout(
@@ -182,12 +198,12 @@ SCOUT_OUTPUT_DIR=examples/output/scout_env2
     )
 
     print(f"Max depth: {scout.config.max_depth} (from env var, not .env or YAML)")
-    print(f"Output dir: {scout.config.output_dir} (from env var)")
+    print(f"Event log path: {scout.config.event_log_path} (from env var)")
     print()
 
     # Clean up environment variables
     del os.environ["SCOUT_MAX_DEPTH"]
-    del os.environ["SCOUT_OUTPUT_DIR"]
+    del os.environ["SCOUT_EVENT_LOG_PATH"]
 
     await scout.discover()
     scout.close()

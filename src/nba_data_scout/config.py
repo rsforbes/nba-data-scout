@@ -17,6 +17,8 @@ class ScoutConfig:
         max_depth: Maximum crawl depth (0 = seed URLs only, 1 = seed + links, etc.)
         follow_links: Whether to follow discovered links
         output_dir: Directory for event logs and blob storage
+        event_log_path: Path to event log file (relative to output_dir)
+        blob_store_path: Path to blob storage directory (relative to output_dir)
         engine: Discovery engine to use ("playwright", "beautifulsoup")
         inspectors: List of inspectors ("html_link", "javascript_link", "next_data")
         enable_classifier: Whether to enable URL classification
@@ -26,6 +28,8 @@ class ScoutConfig:
     max_depth: int = 0
     follow_links: bool = False
     output_dir: Optional[str] = None
+    event_log_path: str = "events.jsonl"
+    blob_store_path: str = "blobs"
     engine: str = "playwright"
     inspectors: List[str] = field(
         default_factory=lambda: ["html_link", "javascript_link", "next_data"]
@@ -136,6 +140,12 @@ class ScoutConfig:
             "max_depth": yaml_config.get("discovery", {}).get("max_depth", 0),
             "follow_links": yaml_config.get("discovery", {}).get("follow_links", False),
             "output_dir": yaml_config.get("storage", {}).get("output_dir"),
+            "event_log_path": yaml_config.get("storage", {}).get(
+                "event_log_path", "events.jsonl"
+            ),
+            "blob_store_path": yaml_config.get("storage", {}).get(
+                "blob_store_path", "blobs"
+            ),
             "engine": yaml_config.get("discovery", {}).get("engine", "playwright"),
             "inspectors": yaml_config.get("discovery", {}).get(
                 "inspectors", ["html_link", "javascript_link", "next_data"]
@@ -152,6 +162,8 @@ class ScoutConfig:
 
         Environment variables:
         - SCOUT_OUTPUT_DIR
+        - SCOUT_EVENT_LOG_PATH
+        - SCOUT_BLOB_STORE_PATH
         - SCOUT_ENGINE
         - SCOUT_INSPECTORS (comma-separated)
         - SCOUT_MAX_DEPTH
@@ -166,6 +178,12 @@ class ScoutConfig:
         """
         if os.getenv("SCOUT_OUTPUT_DIR"):
             config_data["output_dir"] = os.getenv("SCOUT_OUTPUT_DIR")
+
+        if os.getenv("SCOUT_EVENT_LOG_PATH"):
+            config_data["event_log_path"] = os.getenv("SCOUT_EVENT_LOG_PATH")
+
+        if os.getenv("SCOUT_BLOB_STORE_PATH"):
+            config_data["blob_store_path"] = os.getenv("SCOUT_BLOB_STORE_PATH")
 
         if os.getenv("SCOUT_ENGINE"):
             config_data["engine"] = os.getenv("SCOUT_ENGINE")
