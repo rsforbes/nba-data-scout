@@ -30,7 +30,7 @@ This project follows **Clean Architecture** principles to ensure maintainability
 - **Each component has one reason to change**
 - `PlaywrightEngine` - Only handles browser automation and content fetching
 - `HTMLURLInspector` - Only extracts links from HTML
-- `URLFilter` - Only filters URLs based on rules
+- `URLProcessor` - Only processes URLs (deduplication + filtering)
 - Benefits: Easier to understand, test, and modify in isolation
 
 ### 3. Event-Driven Decoupling
@@ -48,7 +48,7 @@ This project follows **Clean Architecture** principles to ensure maintainability
 
 ### 5. Configuration Over Code
 - **Behavior driven by external configuration, not hardcoded**
-- URL filters defined in `config/url_filters.yaml`
+- URL processing rules in `config/url_processor.yaml` (rejection patterns + dedupe rules)
 - Classification rules in `config/url_classification.yaml`
 - Scout settings in `config/scout_config.yaml` and `.env`
 - Benefits: Tune behavior without code changes, environment-specific configs
@@ -487,7 +487,7 @@ URL filtering determines which discovered links should be crawled and which shou
 - Publish `url.accepted` or `url.filtered` events
 
 **Key Components**:
-- `URLFilter` - Event consumer that applies filtering rules
+- `URLProcessor` - Event consumer that applies filtering and deduplication rules
 - `URLNormalizer` - Convert URLs to patterns (e.g., `/teams/{id}`)
 - `PatternMatcher` - Detect if URL matches existing pattern
 - `VisitedTracker` - Track crawled URLs and patterns
@@ -503,12 +503,12 @@ Discovered:
 **Example Implementation**:
 
 ```python
-class URLFilter:
-    """Subscribes to url.discovered, publishes url.accepted or url.filtered"""
+class URLProcessor:
+    """Subscribes to url.discovered, publishes url.accepted, url.rejected, or url.duplicate"""
 
-    def __init__(self, event_log: EventLog, config: ScoutConfig):
+    def __init__(self, event_log: EventLog, config_path: str):
         self.log = event_log
-        self.config = config
+        self.config_path = config_path
         self.patterns_seen: Dict[str, str] = {}  # pattern -> example_url
 
         # Subscribe to link discovery events
@@ -681,7 +681,7 @@ class Scout:
 
         # Initialize other consumers
         self.catalog = Catalog(self.log)
-        self.url_filter = URLFilter(self.log, config)
+        self.url_processor = URLProcessor(self.log, config_path)
 
     async def discover(self, seed_urls: List[str]):
         """Start discovery"""

@@ -26,13 +26,13 @@ See `docs/architecture.md` for detailed architecture documentation.
 - **Depend on abstractions, not concrete implementations**
 - Use abstract base classes (`EventLog`, `DiscoveryEngine`, `DOMInspector`)
 - Pass interfaces in constructors, not concrete classes
-- Example: `URLFilter(event_log: EventLog)` NOT `URLFilter(event_log: FileEventLog)`
+- Example: `URLProcessor(event_log: EventLog)` NOT `URLProcessor(event_log: FileEventLog)`
 
 ### Single Responsibility
 - **Each class has ONE reason to change**
 - `PlaywrightEngine` - Browser automation only
 - `HTMLURLInspector` - Extract links only
-- `URLFilter` - Filter URLs only
+- `URLProcessor` - Process URLs (dedupe + filter) only
 - If a class does two things, split it into two classes
 
 ### Event-Driven Decoupling
@@ -223,6 +223,17 @@ See `docs/architecture.md` for detailed architecture documentation.
     - 15 unit tests, 10/10 pylint score
 
 - ✅ Layer 4: URL Filter & Classification (Complete)
+  - URLProcessor (single owner of URL acceptance decisions)
+    - Combines deduplication + filtering in one component
+    - Deduplication first (fail fast on duplicates)
+    - Filtering second (only for unique URLs)
+    - Configuration-based rejection patterns (YAML config file)
+    - Publishes url.duplicate, url.rejected, url.accepted events
+    - External configuration at config/url_processor.yaml
+    - Tunable without code changes (add/remove rejection patterns)
+    - Case-insensitive pattern matching for filters
+    - Case-sensitive deduplication
+    - 16 unit tests, 100% coverage, 10/10 pylint score
   - URLClassifier (categorize discovered links)
     - Configuration-based classification (YAML config file)
     - API endpoint detection (domains, paths, extensions)
@@ -237,7 +248,7 @@ See `docs/architecture.md` for detailed architecture documentation.
 - ✅ Layer 6: Execution - Scout Orchestrator (Partial)
   - Scout (high-level API that wires all components together)
     - Simple API: `Scout(seed_urls, config).discover()`
-    - Auto-creates EventLog, BlobStore, Engine, Inspectors, Classifier
+    - Auto-creates EventLog, BlobStore, Engine, Inspectors, Processor, Classifier
     - Configuration-driven architecture (YAML + .env + environment variables)
     - Component registries (ENGINES, INSPECTORS) for extensibility
     - Dynamic component loading based on config

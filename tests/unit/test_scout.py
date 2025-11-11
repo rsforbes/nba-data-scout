@@ -335,6 +335,10 @@ registry:
 discovery:
   max_depth: 3
 
+filtering:
+  enable_processor: false
+  enable_classifier: false
+
 storage:
   output_dir: "/tmp/default_config"
 """

@@ -7,6 +7,7 @@ from typing import List, Optional
 from nba_data_scout.config import ScoutConfig
 from nba_data_scout.event_log.file_event_log import FileEventLog
 from nba_data_scout.filtering.url_classifier import URLClassifier
+from nba_data_scout.filtering.url_processor import URLProcessor
 from nba_data_scout.storage.blob_store import BlobStore
 
 
@@ -83,6 +84,13 @@ class Scout:
             for name in self.config.inspectors
         ]
 
+        # Optionally create URL processor (deduplication + filtering)
+        self.url_processor = None
+        if self.config.enable_processor:
+            self.url_processor = URLProcessor(
+                self.event_log, self.config.processor_config
+            )
+
         # Optionally create URL classifier
         self.url_classifier = None
         if self.config.enable_classifier:
@@ -138,6 +146,10 @@ class Scout:
 
         Crawls seed URLs and optionally follows links based on config.
         """
+        # Start URL processor (if enabled)
+        if self.url_processor:
+            self.url_processor.start()
+
         await self.engine.start()
 
         try:

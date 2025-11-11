@@ -35,6 +35,12 @@ discovery:
 
 # Filtering settings
 filtering:
+  # Enable URL processing (deduplication + filtering)
+  enable_processor: true
+
+  # URL processor config file (rejection patterns + dedupe rules)
+  processor_config: "config/url_processor.yaml"
+
   # Enable URL classification
   enable_classifier: true
 

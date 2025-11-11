@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 
 @dataclass
-class ScoutConfig:
+class ScoutConfig:  # pylint: disable=too-many-instance-attributes
     """Configuration for Scout crawler.
 
     Attributes:
@@ -21,6 +21,8 @@ class ScoutConfig:
         blob_store_path: Path to blob storage directory (relative to output_dir)
         engine: Discovery engine to use ("playwright", "beautifulsoup")
         inspectors: List of inspectors ("html_link", "javascript_link", "next_data")
+        enable_processor: Whether to enable URL processing (dedupe + filter)
+        processor_config: Path to URL filter configuration file
         enable_classifier: Whether to enable URL classification
         registry: Component registry mapping names to module.Class paths
     """
@@ -34,6 +36,8 @@ class ScoutConfig:
     inspectors: List[str] = field(
         default_factory=lambda: ["html_link", "javascript_link", "next_data"]
     )
+    enable_processor: bool = True
+    processor_config: str = "config/url_processor.yaml"
     enable_classifier: bool = True
     registry: Dict[str, Dict[str, str]] = field(default_factory=dict)
 
@@ -149,6 +153,12 @@ class ScoutConfig:
             "engine": yaml_config.get("discovery", {}).get("engine", "playwright"),
             "inspectors": yaml_config.get("discovery", {}).get(
                 "inspectors", ["html_link", "javascript_link", "next_data"]
+            ),
+            "enable_processor": yaml_config.get("filtering", {}).get(
+                "enable_processor", True
+            ),
+            "processor_config": yaml_config.get("filtering", {}).get(
+                "processor_config", "config/url_processor.yaml"
             ),
             "enable_classifier": yaml_config.get("filtering", {}).get(
                 "enable_classifier", True
