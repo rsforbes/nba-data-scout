@@ -14,7 +14,7 @@ class Event:
 
     Args:
         timestamp: When the event occurred (UTC)
-        event_type: Type of event (e.g., 'crawl.started', 'link.discovered')
+        event_type: Type of event (e.g., 'crawl.started', 'url.discovered')
         data: Event-specific data as key-value pairs
     """
 

@@ -27,14 +27,14 @@ class TestURLClassifierInterface:
         assert classifier is not None
 
     def test_subscribes_to_link_discovered(self):
-        """URLClassifier subscribes to link.discovered events."""
+        """URLClassifier subscribes to url.discovered events."""
         from nba_data_scout.filtering.url_classifier import URLClassifier
 
         log = FakeEventLog()
         _ = URLClassifier(log)
 
-        assert "link.discovered" in log.subscribers
-        assert len(log.subscribers["link.discovered"]) >= 1
+        assert "url.discovered" in log.subscribers
+        assert len(log.subscribers["url.discovered"]) >= 1
 
     def test_stores_event_log_reference(self):
         """URLClassifier stores reference to event log."""
@@ -102,9 +102,9 @@ class TestURLClassifierAPIClassification:
         log = FakeEventLog()
         _ = URLClassifier(log)
 
-        # Publish link.discovered event
+        # Publish url.discovered event
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://stats.nba.com/stats/playergamelog",
                 "source": "js_fetch",
@@ -126,7 +126,7 @@ class TestURLClassifierAPIClassification:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://www.nba.com/api/v1/games",
                 "source": "js_api_path",
@@ -146,7 +146,7 @@ class TestURLClassifierAPIClassification:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://cdn.nba.com/static/scoreboard.json",
                 "source": "js_absolute",
@@ -170,7 +170,7 @@ class TestURLClassifierCDNClassification:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://cdn.nba.com/teams/logos/BOS.png",
                 "source": "html_img",
@@ -190,7 +190,7 @@ class TestURLClassifierCDNClassification:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://www.nba.com/images/player.jpg",
                 "source": "html_img",
@@ -210,7 +210,7 @@ class TestURLClassifierCDNClassification:
 
         # Test .mp4
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://videos.nba.com/highlight.mp4",
                 "source": "js_absolute",
@@ -234,7 +234,7 @@ class TestURLClassifierIgnoreRules:
 
         # YouTube URL
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://www.youtube.com/user/NBA",
                 "source": "html_link",
@@ -256,7 +256,7 @@ class TestURLClassifierIgnoreRules:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://www.facebook.com/nba",
                 "source": "html_link",
@@ -281,7 +281,7 @@ class TestURLClassifierEventPublishing:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://stats.nba.com/stats/test",
                 "source": "js_fetch",
@@ -300,7 +300,7 @@ class TestURLClassifierEventPublishing:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://api.nba.com/v1/test",
                 "source": "js_fetch",
@@ -315,14 +315,14 @@ class TestURLClassifierEventPublishing:
         assert "discovered_from" in event.data
 
     def test_preserves_source_metadata(self):
-        """Preserves source metadata from link.discovered event."""
+        """Preserves source metadata from url.discovered event."""
         from nba_data_scout.filtering.url_classifier import URLClassifier
 
         log = FakeEventLog()
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://api.nba.com/test",
                 "source": "js_fetch",
@@ -342,7 +342,7 @@ class TestURLClassifierEventPublishing:
         _ = URLClassifier(log)
 
         log.append(
-            "link.discovered",
+            "url.discovered",
             {
                 "url": "https://cdn.nba.com/image.png",
                 "source": "html_img",

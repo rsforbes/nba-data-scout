@@ -1,4 +1,4 @@
-"""HTML link inspector for extracting links from DOM content."""
+"""HTML URL inspector for extracting URLs from DOM content."""
 
 from urllib.parse import urljoin
 
@@ -7,8 +7,8 @@ from bs4 import BeautifulSoup
 from nba_data_scout.inspection.dom_inspector import DOMInspector
 
 
-class HTMLLinkInspector(DOMInspector):
-    """Inspects HTML content and publishes link.discovered events.
+class HTMLURLInspector(DOMInspector):
+    """Inspects HTML content and publishes url.discovered events.
 
     Subscribes to dom.loaded events and extracts links from:
     - <a href=""> tags (source: html_a_tag)
@@ -23,7 +23,7 @@ class HTMLLinkInspector(DOMInspector):
     ]
 
     def inspect(self, soup: BeautifulSoup, url: str) -> None:
-        """Inspect HTML for links and publish link.discovered events.
+        """Inspect HTML for links and publish url.discovered events.
 
         Args:
             soup: BeautifulSoup parsed HTML
@@ -33,7 +33,7 @@ class HTMLLinkInspector(DOMInspector):
             self.inspect_links(soup, url, **inspector)
 
     def inspect_links(self, soup, base_url, *, tag, attr, source):
-        """Inspect HTML elements for links and publish link.discovered events.
+        """Inspect HTML elements for links and publish url.discovered events.
 
         Args:
             soup: BeautifulSoup parsed HTML
@@ -47,7 +47,7 @@ class HTMLLinkInspector(DOMInspector):
             if value:  # Skip empty values
                 absolute_url = urljoin(base_url, value)
                 self.log.append(
-                    "link.discovered",
+                    "url.discovered",
                     {
                         "url": absolute_url,
                         "source": source,

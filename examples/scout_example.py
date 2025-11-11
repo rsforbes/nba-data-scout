@@ -49,7 +49,7 @@ async def main():
     )
 
     scout.event_log.subscribe(
-        "link.discovered",
+        "url.discovered",
         lambda e: print(f"[LINK] {e.data['source']:15} {e.data['url']}"),
     )
 
@@ -59,7 +59,7 @@ async def main():
 
     # Summarize results
     api_events = list(scout.event_log.replay(["api.discovered"]))
-    link_events = list(scout.event_log.replay(["link.discovered"]))
+    link_events = list(scout.event_log.replay(["url.discovered"]))
     dom_events = list(scout.event_log.replay(["dom.loaded"]))
 
     print("\n=== Discovery Summary ===")

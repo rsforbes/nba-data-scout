@@ -29,7 +29,7 @@ This project follows **Clean Architecture** principles to ensure maintainability
 ### 2. Single Responsibility Principle
 - **Each component has one reason to change**
 - `PlaywrightEngine` - Only handles browser automation and content fetching
-- `HTMLLinkInspector` - Only extracts links from HTML
+- `HTMLURLInspector` - Only extracts links from HTML
 - `URLFilter` - Only filters URLs based on rules
 - Benefits: Easier to understand, test, and modify in isolation
 
@@ -87,7 +87,7 @@ The architecture consists of **7 layers** that communicate via the event log:
 - Discovery Engines - BeautifulSoup and Playwright engines publish raw content events
 
 **Layer 3: Content Inspection** - Inspectors analyze content and extract information
-- HTMLLinkInspector - Extracts links from HTML elements
+- HTMLURLInspector - Extracts links from HTML elements
 - NextDataInspector - Extracts `__NEXT_DATA__` from Next.js pages
 - JavaScriptInspector - Extracts API endpoints from JavaScript code
 
@@ -115,7 +115,7 @@ The architecture consists of **7 layers** that communicate via the event log:
 
 Events follow Event-Driven Architecture best practices and are classified as:
 
-- **Domain Events** (Event-Carried State Transfer): Rich events carrying complete state information. Examples: `dom.loaded`, `link.discovered`, `next_data.discovered`, `pattern.detected`, `url.filtered`, `url.accepted`
+- **Domain Events** (Event-Carried State Transfer): Rich events carrying complete state information. Examples: `dom.loaded`, `url.discovered`, `next_data.discovered`, `pattern.detected`, `url.filtered`, `url.accepted`
 - **Signal Events** (Environmental observations): Lightweight notifications about external occurrences. Examples: `crawl.started`, `network.requested`, `network.responded`
 - **Completion Events** (Terminal states): Events marking process end. Examples: `crawl.completed`, `crawl.failed`
 
@@ -141,7 +141,7 @@ All events are:
 'dom.loaded'           # {'url': '...', 'html_length': 50000}
 
 # Inspector events (what was discovered)
-'link.discovered'      # {'url': '...', 'source': 'html_a_tag', 'discovered_from': '...'}
+'url.discovered'      # {'url': '...', 'source': 'html_a_tag', 'discovered_from': '...'}
 'next_data.discovered' # {'url': '...', 'data': {...}}
 'next_data.parse_failed'  # {'url': '...', 'error': '...'}
 
@@ -161,7 +161,7 @@ All events are:
 {"timestamp": "2025-10-01T10:00:01Z", "type": "network.requested", "data": {"url": "core-api.nba.com/v1/...", "method": "GET"}}
 {"timestamp": "2025-10-01T10:00:02Z", "type": "network.responded", "data": {"url": "core-api.nba.com/v1/...", "status": 200}}
 {"timestamp": "2025-10-01T10:00:03Z", "type": "dom.loaded", "data": {"url": "nba.com", "html_length": 45000}}
-{"timestamp": "2025-10-01T10:00:03Z", "type": "link.discovered", "data": {"url": "nba.com/stats", "source": "html_link"}}
+{"timestamp": "2025-10-01T10:00:03Z", "type": "url.discovered", "data": {"url": "nba.com/stats", "source": "html_link"}}
 {"timestamp": "2025-10-01T10:00:03Z", "type": "url.accepted", "data": {"url": "nba.com/stats"}}
 {"timestamp": "2025-10-01T10:00:03Z", "type": "crawl.completed", "data": {"url": "nba.com"}}
 ```
@@ -175,7 +175,7 @@ The event infrastructure consists of two core components:
 @dataclass(frozen=True)
 class Event:
     timestamp: datetime  # UTC timezone-aware
-    event_type: str      # e.g., 'crawl.started', 'link.discovered'
+    event_type: str      # e.g., 'crawl.started', 'url.discovered'
     data: Dict[str, Any] # Event-specific data
 ```
 
@@ -355,7 +355,7 @@ class PlaywrightEngine(DiscoveryEngine):
 
 Content inspectors analyze fetched content and publish discovery events. Inspectors subscribe to engine events (like `dom.loaded`) and extract structured information such as links, embedded data, and API endpoints. Multiple inspectors can run concurrently, each specializing in different content types.
 
-#### HTMLLinkInspector
+#### HTMLURLInspector
 
 Extracts links from HTML elements including `<a href="">`, `<script src="">`, and `<link href="">` tags.
 
@@ -367,8 +367,8 @@ Extracts links from HTML elements including `<a href="">`, `<script src="">`, an
 
 **Example Implementation:**
 ```python
-class HTMLLinkInspector:
-    """Subscribes to dom.loaded, publishes link.discovered events"""
+class HTMLURLInspector:
+    """Subscribes to dom.loaded, publishes url.discovered events"""
 
     def __init__(self, event_log: EventLog):
         self.log = event_log
@@ -381,7 +381,7 @@ class HTMLLinkInspector:
         soup = BeautifulSoup(html, 'lxml')
 
         for link in soup.find_all('a', href=True):
-            self.log.append('link.discovered', {
+            self.log.append('url.discovered', {
                 'url': urljoin(url, link['href']),
                 'source': 'html_a_tag',
                 'discovered_from': url
@@ -418,9 +418,9 @@ class NextDataInspector:
             data = json.loads(next_data_tag.string)
             self.log.append('next_data.discovered', {'url': url, 'data': data})
 
-            # Extract URLs from JSON and publish link.discovered
+            # Extract URLs from JSON and publish url.discovered
             for url_found in self.extract_urls_from_json(data):
-                self.log.append('link.discovered', {
+                self.log.append('url.discovered', {
                     'url': url_found,
                     'source': 'next_data',
                     'discovered_from': url
@@ -459,7 +459,7 @@ class JavaScriptInspector:
                 endpoints = self.extract_api_patterns(script.string)
 
                 for endpoint in endpoints:
-                    self.log.append('link.discovered', {
+                    self.log.append('url.discovered', {
                         'url': endpoint,
                         'source': 'javascript_code',
                         'discovered_from': url
@@ -479,7 +479,7 @@ URL filtering determines which discovered links should be crawled and which shou
 **The Problem**: NBA.com has patterns like `/teams/{team_id}/players/{player_id}` that would generate 13,500+ URLs with identical structure. The filter identifies ONE representative URL per pattern.
 
 **Responsibilities**:
-- Subscribe to `link.discovered` events
+- Subscribe to `url.discovered` events
 - Apply domain allowlist (nba.com, cdn.nba.com, etc.)
 - Apply user-defined allowlist/blocklist regex patterns
 - Filter static assets (images, CSS, JS)
@@ -504,7 +504,7 @@ Discovered:
 
 ```python
 class URLFilter:
-    """Subscribes to link.discovered, publishes url.accepted or url.filtered"""
+    """Subscribes to url.discovered, publishes url.accepted or url.filtered"""
 
     def __init__(self, event_log: EventLog, config: ScoutConfig):
         self.log = event_log
@@ -512,7 +512,7 @@ class URLFilter:
         self.patterns_seen: Dict[str, str] = {}  # pattern -> example_url
 
         # Subscribe to link discovery events
-        self.log.subscribe('link.discovered', self.on_link_discovered)
+        self.log.subscribe('url.discovered', self.on_link_discovered)
 
     def on_link_discovered(self, event: Event):
         """Filter discovered URLs"""
@@ -574,7 +574,7 @@ The Catalog is an event consumer that subscribes to discovery events and builds 
 **Purpose**: Store and organize discovered URLs with response metadata for human review and library development
 
 **Responsibilities**:
-- Subscribe to `link.discovered` and `network.responded` events
+- Subscribe to `url.discovered` and `network.responded` events
 - Build catalog entries with URL patterns, response metadata, and schemas
 - Track relationships between pages (discovered_from)
 - Export catalog to JSON/CSV for analysis
@@ -587,7 +587,7 @@ The Catalog is an event consumer that subscribes to discovery events and builds 
 
 **Event Flow**:
 ```
-link.discovered → Catalog adds entry
+url.discovered → Catalog adds entry
 network.responded → Catalog enriches with response metadata
 pattern.detected → Catalog updates entry with pattern info
 ```
@@ -614,7 +614,7 @@ class Catalog:
         self.url_to_entry: Dict[str, CatalogEntry] = {}
 
         # Subscribe to relevant events
-        self.log.subscribe('link.discovered', self.on_link_discovered)
+        self.log.subscribe('url.discovered', self.on_link_discovered)
         self.log.subscribe('network.responded', self.on_network_responded)
         self.log.subscribe('url.accepted', self.on_url_accepted)
 
@@ -676,7 +676,7 @@ class Scout:
         self.engine = PlaywrightEngine(event_log=self.log)
 
         # Initialize inspectors as consumers
-        self.html_inspector = HTMLLinkInspector(self.log)
+        self.html_inspector = HTMLURLInspector(self.log)
         self.nextdata_inspector = NextDataInspector(self.log)
 
         # Initialize other consumers
@@ -845,7 +845,7 @@ class ProgressMonitor:
         }
 
         # Subscribe to key events
-        event_log.subscribe('link.discovered', lambda e: self.increment('discovered'))
+        event_log.subscribe('url.discovered', lambda e: self.increment('discovered'))
         event_log.subscribe('crawl.completed', lambda e: self.increment('crawled'))
         event_log.subscribe('url.filtered', lambda e: self.increment('filtered'))
         event_log.subscribe('crawl.failed', lambda e: self.increment('errors'))

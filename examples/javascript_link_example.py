@@ -3,7 +3,7 @@
 This example demonstrates:
 - JavascriptLinkInspector extracting ALL links from JavaScript code
 - Discovering fetch() calls, absolute URLs, and relative paths
-- Event-driven link discovery (consistent with HTMLLinkInspector)
+- Event-driven link discovery (consistent with HTMLURLInspector)
 - Grouping results by source type (js_fetch, js_absolute, js_path)
 
 Key Concepts:
@@ -42,7 +42,7 @@ async def main():
 
     # Subscribe to see links as they're discovered in real-time
     event_log.subscribe(
-        "link.discovered",
+        "url.discovered",
         lambda e: print(f"[{e.data['source']:15}] {e.data['url']}"),
     )
 
@@ -60,7 +60,7 @@ async def main():
         await engine.stop()
 
     # Replay events from log and summarize by source type
-    link_events = list(event_log.replay(["link.discovered"]))
+    link_events = list(event_log.replay(["url.discovered"]))
     event_log.close()
 
     print(f"\nTotal links discovered: {len(link_events)}")

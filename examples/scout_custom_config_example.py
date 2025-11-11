@@ -50,7 +50,7 @@ async def example_minimal_config():
     await scout.discover()
 
     # Check what was discovered
-    link_events = list(scout.event_log.replay(["link.discovered"]))
+    link_events = list(scout.event_log.replay(["url.discovered"]))
     api_events = list(scout.event_log.replay(["api.discovered"]))
 
     print(f"Links discovered: {len(link_events)}")
@@ -82,7 +82,7 @@ async def example_selective_inspectors():
     await scout.discover()
 
     # Check sources
-    link_events = list(scout.event_log.replay(["link.discovered"]))
+    link_events = list(scout.event_log.replay(["url.discovered"]))
     sources = set(e.data["source"] for e in link_events)
 
     print(f"Links discovered: {len(link_events)}")
@@ -114,7 +114,7 @@ async def example_full_config():
 
     await scout.discover()
 
-    link_events = list(scout.event_log.replay(["link.discovered"]))
+    link_events = list(scout.event_log.replay(["url.discovered"]))
     api_events = list(scout.event_log.replay(["api.discovered"]))
 
     print(f"Links discovered: {len(link_events)}")

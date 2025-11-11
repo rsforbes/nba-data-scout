@@ -10,7 +10,7 @@ from nba_data_scout.inspection.dom_inspector import DOMInspector
 
 
 class JavascriptLinkInspector(DOMInspector):
-    """Inspects JavaScript content and publishes link.discovered events.
+    """Inspects JavaScript content and publishes url.discovered events.
 
     Extracts ALL URLs from JavaScript code (inline or external .js files).
     Does NOT filter - URLClassifier determines which are APIs, CDN, etc.
@@ -28,7 +28,7 @@ class JavascriptLinkInspector(DOMInspector):
     Deduplicates discovered URLs and resolves relative paths to absolute URLs.
 
     Publishes:
-    - link.discovered: When ANY URL is discovered in JavaScript
+    - url.discovered: When ANY URL is discovered in JavaScript
 
     Note: External .js file inspection will be added when queue management
     is implemented.
@@ -45,7 +45,7 @@ class JavascriptLinkInspector(DOMInspector):
     ]
 
     def inspect(self, soup: BeautifulSoup, url: str) -> None:
-        """Inspect JavaScript for links and publish link.discovered events.
+        """Inspect JavaScript for links and publish url.discovered events.
 
         Args:
             soup: BeautifulSoup parsed HTML
@@ -88,7 +88,7 @@ class JavascriptLinkInspector(DOMInspector):
 
                         # Publish event
                         self.log.append(
-                            "link.discovered",
+                            "url.discovered",
                             {
                                 "url": absolute_url,
                                 "source": source,

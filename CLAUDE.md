@@ -31,7 +31,7 @@ See `docs/architecture.md` for detailed architecture documentation.
 ### Single Responsibility
 - **Each class has ONE reason to change**
 - `PlaywrightEngine` - Browser automation only
-- `HTMLLinkInspector` - Extract links only
+- `HTMLURLInspector` - Extract links only
 - `URLFilter` - Filter URLs only
 - If a class does two things, split it into two classes
 
@@ -40,7 +40,7 @@ See `docs/architecture.md` for detailed architecture documentation.
 - NO direct method calls between layers
 - NO shared state between components
 - Subscribe to events, publish events, nothing else
-- Example: Inspector publishes `link.discovered`, Filter subscribes and publishes `url.accepted`
+- Example: Inspector publishes `url.discovered`, Filter subscribes and publishes `url.accepted`
 
 ### Testability First
 - **Every component must be testable in isolation**
@@ -202,10 +202,10 @@ See `docs/architecture.md` for detailed architecture documentation.
   - DOMInspector ABC (base class for DOM-based inspectors)
     - Handles both inline HTML and blob references automatically
     - Integrated with BlobStore for retrieving large content
-  - HTMLLinkInspector (discover links from HTML)
+  - HTMLURLInspector (discover links from HTML)
     - Subscribes to dom.loaded events
     - Inspects <a href>, <script src>, <link href> tags
-    - Publishes link.discovered events with source metadata
+    - Publishes url.discovered events with source metadata
     - Registry pattern (LINK_INSPECTORS) for extensibility
     - 14 unit tests, 100% coverage, 10/10 pylint score
   - NextDataInspector (extract Next.js __NEXT_DATA__ blocks)
@@ -218,7 +218,7 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Parses inline <script> tags for URLs
     - Regex patterns for /api/, /v1/, *.json endpoints
     - Automatic URL resolution (relative to absolute)
-    - Publishes link.discovered events (consistent with HTMLLinkInspector)
+    - Publishes url.discovered events (consistent with HTMLURLInspector)
     - Deduplication of discovered URLs
     - 15 unit tests, 10/10 pylint score
 

@@ -73,7 +73,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert events[0].data["url"] == "https://api.nba.com/v1/games"
         assert events[0].data["source"] == "js_fetch"
@@ -96,7 +96,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert "core-api.nba.com" in events[0].data["url"]
 
@@ -118,7 +118,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert events[0].data["url"] == "https://www.nba.com/api/v1/players"
 
@@ -142,7 +142,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 3
         urls = [e.data["url"] for e in events]
         assert "https://www.nba.com/static/images/logo.png" in urls
@@ -168,7 +168,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 2
         urls = [e.data["url"] for e in events]
         assert "https://api1.nba.com/data" in urls
@@ -192,7 +192,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 0
 
     def test_deduplicates_same_url(self):
@@ -214,7 +214,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1  # Deduplicated
 
     def test_skips_next_data_blocks(self):
@@ -240,7 +240,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert events[0].data["url"] == "https://stats.nba.com/stats/playergamelog"
         assert "nbaexperiences.com" not in events[0].data["url"]
@@ -265,7 +265,7 @@ class TestJavascriptLinkInspectorExtraction:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 0
 
 
@@ -293,7 +293,7 @@ class TestJavascriptLinkInspectorPatterns:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 3
 
     def test_extracts_json_endpoints(self):
@@ -314,7 +314,7 @@ class TestJavascriptLinkInspectorPatterns:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert events[0].data["url"].endswith(".json")
 
@@ -336,7 +336,7 @@ class TestJavascriptLinkInspectorPatterns:
 
         inspector.inspect(soup, "https://www.nba.com")
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
         assert "season=2024" in events[0].data["url"]
 
@@ -345,7 +345,7 @@ class TestJavascriptLinkInspectorEventPublishing:
     """Test event publishing behavior."""
 
     def test_publishes_link_discovered_events(self):
-        """Publishes link.discovered events when URLs found."""
+        """Publishes url.discovered events when URLs found."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
@@ -356,11 +356,11 @@ class TestJavascriptLinkInspectorEventPublishing:
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'
         log.append("dom.loaded", {"url": "https://www.nba.com", "html": html})
 
-        events = [e for e in log.events if e.event_type == "link.discovered"]
+        events = [e for e in log.events if e.event_type == "url.discovered"]
         assert len(events) == 1
 
     def test_event_contains_required_fields(self):
-        """link.discovered events contain required fields."""
+        """url.discovered events contain required fields."""
         from nba_data_scout.inspection.javascript_link_inspector import (
             JavascriptLinkInspector,
         )
@@ -371,7 +371,7 @@ class TestJavascriptLinkInspectorEventPublishing:
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'
         log.append("dom.loaded", {"url": "https://www.nba.com", "html": html})
 
-        event = [e for e in log.events if e.event_type == "link.discovered"][0]
+        event = [e for e in log.events if e.event_type == "url.discovered"][0]
         assert "url" in event.data
         assert "source" in event.data
         assert "discovered_from" in event.data
@@ -389,5 +389,5 @@ class TestJavascriptLinkInspectorEventPublishing:
         html = '<script>fetch("https://api.nba.com/v1/test")</script>'
         log.append("dom.loaded", {"url": page_url, "html": html})
 
-        event = [e for e in log.events if e.event_type == "link.discovered"][0]
+        event = [e for e in log.events if e.event_type == "url.discovered"][0]
         assert event.data["discovered_from"] == page_url

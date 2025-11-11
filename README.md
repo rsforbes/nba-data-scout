@@ -49,10 +49,10 @@ playwright_engine.discover(url)
 
 # 2. Inspectors consume and publish
 html_inspector.on_dom_loaded(event)
-→ link.discovered (from <a> tags)
+→ url.discovered (from <a> tags)
 
 nextdata_inspector.on_dom_loaded(event)
-→ next_data.discovered → link.discovered (from __NEXT_DATA__)
+→ next_data.discovered → url.discovered (from __NEXT_DATA__)
 
 # 3. Filter decides what to crawl
 url_filter.on_link_discovered(event)
@@ -88,7 +88,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for complete technical details.
 
 ### 🎯 Content Inspectors
 
-**HTMLLinkInspector** - Extract links from HTML elements (`<a>`, `<script>`, `<link>`)
+**HTMLURLInspector** - Extract links from HTML elements (`<a>`, `<script>`, `<link>`)
 
 **NextDataInspector** - Extract `__NEXT_DATA__` from Next.js pages and recursively find embedded API URLs
 - NBA.com-specific: Page props often contain API endpoints

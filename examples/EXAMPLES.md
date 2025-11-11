@@ -17,7 +17,7 @@ Working examples demonstrating the event-driven crawler architecture. Each examp
 
 ### Advanced - Manual Component Wiring
 3. **blob_storage_example.py** - Content-addressable storage for large HTML/JSON
-4. **html_link_example.py** - Link discovery from HTML tags (HTMLLinkInspector)
+4. **html_link_example.py** - Link discovery from HTML tags (HTMLURLInspector)
 5. **javascript_link_example.py** - Link discovery from JavaScript code (JavaScriptInspector)
 6. **next_data_example.py** - Extract __NEXT_DATA__ from Next.js pages
 7. **url_classifier_example.py** - URL classification with configuration-based rules (URLClassifier)
@@ -37,7 +37,7 @@ from nba_data_scout.storage.blob_store import BlobStore
 
 blob_store = BlobStore("examples/output/blobs")
 engine = PlaywrightEngine(event_log, blob_store)  # Pass to engine
-inspector = HTMLLinkInspector(event_log, blob_store)  # Pass to inspectors
+inspector = HTMLURLInspector(event_log, blob_store)  # Pass to inspectors
 ```
 
 ### Alternative Approaches

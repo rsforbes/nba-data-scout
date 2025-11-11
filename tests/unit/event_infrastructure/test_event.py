@@ -33,7 +33,7 @@ def test_event_is_immutable():
 def test_event_data_is_dict():
     event = Event(
         timestamp=datetime.now(timezone.utc),
-        event_type="link.discovered",
+        event_type="url.discovered",
         data={"url": "https://nba.com/stats", "source": "html_a_tag"},
     )
 

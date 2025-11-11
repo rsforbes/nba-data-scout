@@ -328,7 +328,7 @@ registry:
   engines:
     playwright: "playwright_engine.PlaywrightEngine"
   inspectors:
-    html_link: "html_link_inspector.HTMLLinkInspector"
+    html_link: "html_url_inspector.HTMLURLInspector"
     javascript_link: "javascript_link_inspector.JavascriptLinkInspector"
     next_data: "next_data_inspector.NextDataInspector"
 

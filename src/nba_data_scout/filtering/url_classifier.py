@@ -18,7 +18,7 @@ from nba_data_scout.event_log.event_log import EventLog
 class URLClassifier:
     """Classifies URLs into categories based on configuration.
 
-    Subscribes to link.discovered events and publishes categorized events:
+    Subscribes to url.discovered events and publishes categorized events:
     - api.discovered: API endpoints
     - cdn.discovered: CDN/static content
 
@@ -39,8 +39,8 @@ class URLClassifier:
         self.config = self._load_config(config_path)
         self.compiled_patterns = self._compile_patterns()
 
-        # Subscribe to link.discovered events
-        self.log.subscribe("link.discovered", self._on_link_discovered)
+        # Subscribe to url.discovered events
+        self.log.subscribe("url.discovered", self._on_link_discovered)
 
     def _load_config(self, config_path: Optional[str] = None) -> dict:
         """Load classification rules from YAML config.
@@ -82,10 +82,10 @@ class URLClassifier:
         return compiled
 
     def _on_link_discovered(self, event) -> None:
-        """Handle link.discovered events.
+        """Handle url.discovered events.
 
         Args:
-            event: link.discovered event
+            event: url.discovered event
         """
         url = event.data["url"]
         source = event.data["source"]

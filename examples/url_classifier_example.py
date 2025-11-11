@@ -4,7 +4,7 @@ This example demonstrates:
 - URLClassifier categorizing discovered links
 - Configuration-based classification (API, CDN, etc.)
 - Ignoring social media and external URLs
-- Real-time event publishing (link.discovered -> api.discovered/cdn.discovered)
+- Real-time event publishing (url.discovered -> api.discovered/cdn.discovered)
 - Tunable classification without code changes
 
 Key Concepts:
@@ -12,7 +12,7 @@ Key Concepts:
 - External YAML configuration for URL patterns
 - Multi-category classification (API endpoints, CDN content)
 - Ignore rules for social media and external services
-- Event-driven architecture (subscribes to link.discovered)
+- Event-driven architecture (subscribes to url.discovered)
 
 Output:
 - Event log written to: examples/output/url_classifier_events.jsonl
@@ -30,7 +30,7 @@ from pathlib import Path
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.file_event_log import FileEventLog
 from nba_data_scout.filtering.url_classifier import URLClassifier
-from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
+from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
 from nba_data_scout.inspection.javascript_link_inspector import JavascriptLinkInspector
 from nba_data_scout.storage.blob_store import BlobStore
 
@@ -60,7 +60,7 @@ async def main():
     )
 
     # Wire up components - all subscribe to events automatically
-    _ = HTMLLinkInspector(event_log, blob_store)
+    _ = HTMLURLInspector(event_log, blob_store)
     _ = JavascriptLinkInspector(event_log, blob_store)
     _ = URLClassifier(event_log)  # Loads config/url_classification.yaml
 
@@ -77,7 +77,7 @@ async def main():
     # Replay events from log and summarize
     api_events = list(event_log.replay(["api.discovered"]))
     cdn_events = list(event_log.replay(["cdn.discovered"]))
-    link_events = list(event_log.replay(["link.discovered"]))
+    link_events = list(event_log.replay(["url.discovered"]))
     event_log.close()
 
     print("\n=== Classification Summary ===")

@@ -1,10 +1,10 @@
-"""Example: Event-driven link discovery with HTMLLinkInspector.
+"""Example: Event-driven link discovery with HTMLURLInspector.
 
 This example demonstrates:
 - Event-driven inspector pattern
-- HTMLLinkInspector discovering links from <a>, <script>, <link> tags
+- HTMLURLInspector discovering links from <a>, <script>, <link> tags
 - How inspectors subscribe to events (dom.loaded) and publish discoveries
-  (link.discovered)
+  (url.discovered)
 - BlobStore integration for retrieving large HTML content
 - Grouping results by source type
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from nba_data_scout.discovery.playwright_engine import PlaywrightEngine
 from nba_data_scout.event_log.file_event_log import FileEventLog
-from nba_data_scout.inspection.html_link_inspector import HTMLLinkInspector
+from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
 from nba_data_scout.storage.blob_store import BlobStore
 
 
@@ -45,12 +45,12 @@ async def main():
 
     # Subscribe to see links as they're discovered in real-time
     event_log.subscribe(
-        "link.discovered",
+        "url.discovered",
         lambda e: print(f"[{e.data['source']}] {e.data['url']}"),
     )
 
     # Wire up components - inspector needs blob_store to retrieve HTML
-    _ = HTMLLinkInspector(event_log, blob_store)
+    _ = HTMLURLInspector(event_log, blob_store)
 
     # Create browser engine with blob storage
     engine = PlaywrightEngine(event_log, blob_store)
@@ -63,7 +63,7 @@ async def main():
         await engine.stop()
 
     # Replay events from log and summarize by source type
-    link_events = list(event_log.replay(["link.discovered"]))
+    link_events = list(event_log.replay(["url.discovered"]))
     event_log.close()
 
     print(f"\nTotal links discovered: {len(link_events)}")
