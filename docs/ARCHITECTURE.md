@@ -16,6 +16,65 @@ The discovery system uses an **event-driven architecture** where all components 
 6. **Response Analysis**: Capture schemas and metadata for discovered endpoints including Next.js embedded data
 7. **Respectful Crawling**: Rate limiting and configurable politeness to avoid overloading target servers
 
+## Clean Architecture Principles
+
+This project follows **Clean Architecture** principles to ensure maintainability, testability, and flexibility:
+
+### 1. Dependency Inversion
+- **High-level modules don't depend on low-level modules** - Both depend on abstractions
+- Example: `Scout` depends on `EventLog` (abstract interface), not `FileEventLog` (concrete implementation)
+- Example: Inspectors depend on `EventLog` interface, not specific implementations
+- Benefits: Swappable components (in-memory vs file vs Kafka), easier testing with fakes
+
+### 2. Single Responsibility Principle
+- **Each component has one reason to change**
+- `PlaywrightEngine` - Only handles browser automation and content fetching
+- `HTMLLinkInspector` - Only extracts links from HTML
+- `URLFilter` - Only filters URLs based on rules
+- Benefits: Easier to understand, test, and modify in isolation
+
+### 3. Event-Driven Decoupling
+- **Components communicate only through events** - No direct dependencies
+- Inspectors don't know about engines, filters don't know about inspectors
+- New components can be added without modifying existing code
+- Benefits: True plug-and-play architecture, independent evolution of components
+
+### 4. Testability by Design
+- **All components can be tested in isolation**
+- Abstract interfaces (`EventLog`, `DiscoveryEngine`) enable test doubles
+- `FakeEventLog` for fast unit tests without I/O
+- `InMemoryEventLog` for integration tests without files
+- Benefits: Fast test suite, reliable CI/CD, confidence in refactoring
+
+### 5. Configuration Over Code
+- **Behavior driven by external configuration, not hardcoded**
+- URL filters defined in `config/url_filters.yaml`
+- Classification rules in `config/url_classification.yaml`
+- Scout settings in `config/scout_config.yaml` and `.env`
+- Benefits: Tune behavior without code changes, environment-specific configs
+
+### 6. Immutability and Event Sourcing
+- **Events are immutable facts** - Never modified after creation
+- Complete audit trail of all discovery actions
+- Replay events for debugging and analysis
+- Rebuild state from event history
+- Benefits: Reproducible bugs, time-travel debugging, audit compliance
+
+### 7. Separation of Concerns
+- **Clear boundaries between layers**
+- Discovery (Layer 2) only fetches content
+- Inspection (Layer 3) only analyzes content
+- Filtering (Layer 4) only makes decisions about crawling
+- Catalog (Layer 5) only organizes discoveries
+- Benefits: Changes in one layer don't cascade to others
+
+**Why This Matters:**
+- New inspectors can be added without touching existing code
+- Discovery engines can be swapped (Playwright → Selenium) without breaking inspectors
+- Testing is fast (unit tests run in milliseconds with `FakeEventLog`)
+- Debugging is powerful (replay events to reproduce issues)
+- Configuration changes don't require code deployment
+
 ## Architecture
 
 The architecture consists of **7 layers** that communicate via the event log:

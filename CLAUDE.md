@@ -18,6 +18,74 @@ Event-driven architecture with 7 layers communicating via an immutable event log
 
 See `docs/architecture.md` for detailed architecture documentation.
 
+## Clean Architecture Principles
+
+**CRITICAL: Always follow these principles when writing or modifying code:**
+
+### Dependency Inversion
+- **Depend on abstractions, not concrete implementations**
+- Use abstract base classes (`EventLog`, `DiscoveryEngine`, `DOMInspector`)
+- Pass interfaces in constructors, not concrete classes
+- Example: `URLFilter(event_log: EventLog)` NOT `URLFilter(event_log: FileEventLog)`
+
+### Single Responsibility
+- **Each class has ONE reason to change**
+- `PlaywrightEngine` - Browser automation only
+- `HTMLLinkInspector` - Extract links only
+- `URLFilter` - Filter URLs only
+- If a class does two things, split it into two classes
+
+### Event-Driven Decoupling
+- **Components ONLY communicate via events**
+- NO direct method calls between layers
+- NO shared state between components
+- Subscribe to events, publish events, nothing else
+- Example: Inspector publishes `link.discovered`, Filter subscribes and publishes `url.accepted`
+
+### Testability First
+- **Every component must be testable in isolation**
+- Use `FakeEventLog` for unit tests (fast, no I/O)
+- Use `InMemoryEventLog` for integration tests
+- NO concrete dependencies that can't be mocked
+- Tests should run in milliseconds, not seconds
+
+### Configuration Over Code
+- **Behavior driven by external config files**
+- NO hardcoded URLs, patterns, or rules
+- Use YAML for configuration (`config/` directory)
+- Use `.env` for environment-specific settings
+- Make it tunable without code changes
+
+### Immutability
+- **Events are immutable facts**
+- Use `@dataclass(frozen=True)` for events
+- NO modifying events after creation
+- NO mutable shared state between components
+- Pure functions wherever possible
+
+### Clear Layer Boundaries
+- **Don't skip layers or create shortcuts**
+- Discovery → Inspection → Filtering → Catalog
+- Each layer only knows about the layer below (via events)
+- NO "god objects" that do everything
+- NO circular dependencies
+
+**Anti-Patterns to Avoid:**
+- ❌ Direct method calls between components
+- ❌ Passing concrete classes instead of interfaces
+- ❌ Hardcoded configuration values
+- ❌ Mutable shared state
+- ❌ Components that do multiple unrelated things
+- ❌ Tests that require actual files/network/database
+
+**When Adding New Features:**
+1. Identify which layer it belongs to
+2. Define events it consumes and publishes
+3. Write tests FIRST using `FakeEventLog`
+4. Implement using abstract interfaces
+5. Wire it up in `Scout` orchestrator
+6. Add configuration in YAML if needed
+
 ## Concurrency Model
 
 - **Single-threaded async/await** using `asyncio`
@@ -79,6 +147,22 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Dataclasses with obvious fields
 - Format: Use Google-style docstrings with Args, Returns, Raises sections when needed
 - **No emojis**: Do not use emojis in code, comments, documentation, or any output
+
+**File Paths and Output Directories**:
+- **For examples/scripts**: Use `Path(__file__).parent / "output"`
+  - Creates output in same directory as the script (predictable location)
+  - Example: `examples/basic_crawl.py` → `examples/output/`
+  - Already gitignored via `examples/output/*`
+  - Consistent regardless of where user runs from
+- **For Scout API usage**: Output determined by config (`scout_output/` by default)
+  - Configured in `config/scout_config.yaml`: `output_dir: "./scout_output"`
+  - Uses `Path.cwd()` for flexibility in programmatic usage
+  - Gitignored at project root
+- **For tests**: Use `tmp_path` fixture (pytest) or `tempfile.TemporaryDirectory()`
+  - Automatic cleanup after tests
+  - Isolated test runs
+- **NEVER**: Create arbitrary output directories without gitignoring them
+- **Why**: Predictable output locations, clean git status, easy cleanup
 
 **Git Guidelines**:
 - Keep commits clean and focused - one logical change per commit

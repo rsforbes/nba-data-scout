@@ -328,3 +328,14 @@ ipython_config.py
 # The directory structure is tracked via .gitkeep, but contents are ignored
 examples/output/*
 !examples/output/.gitkeep
+
+### Scout Output ###
+# Scout configuration (config/scout_config.yaml) defines output_dir = "./scout_output"
+# This directory is created at project root when running Scout-based scripts
+# Contains:
+#   - Event logs (events.jsonl) - JSONL event stream
+#   - Blob storage (blobs/) - HTML content, JSON data, etc.
+# Why here: Scout API is used programmatically (not just examples), so output
+# can be created from anywhere in the project. Examples use Path(__file__).parent
+# to keep output in examples/output/, but Scout uses Path.cwd() for flexibility
+scout_output/
