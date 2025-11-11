@@ -1,0 +1,65 @@
+# URL Filter Configuration
+#
+# This file defines patterns for rejecting unwanted URLs during crawling.
+# URLs matching these patterns will be filtered out and published as url.rejected events.
+
+# Rejection patterns - URLs matching these will be rejected
+reject_patterns:
+  # Social media platforms
+  - pattern: "facebook.com"
+    reason: "social_media"
+
+  - pattern: "twitter.com"
+    reason: "social_media"
+
+  - pattern: "x.com"
+    reason: "social_media"
+
+  - pattern: "instagram.com"
+    reason: "social_media"
+
+  - pattern: "linkedin.com"
+    reason: "social_media"
+
+  - pattern: "youtube.com"
+    reason: "social_media"
+
+  - pattern: "tiktok.com"
+    reason: "social_media"
+
+  # External tracking and analytics
+  - pattern: "google-analytics.com"
+    reason: "tracking"
+
+  - pattern: "googletagmanager.com"
+    reason: "tracking"
+
+  - pattern: "doubleclick.net"
+    reason: "tracking"
+
+  - pattern: "omtrdc.net"
+    reason: "tracking"
+
+  # External CDNs (not NBA)
+  - pattern: "cloudflare.com"
+    reason: "external_cdn"
+
+  - pattern: "amazonaws.com"
+    reason: "external_cdn"
+
+  - pattern: "akamaihd.net"
+    reason: "external_cdn"
+
+  # Ad networks
+  - pattern: "googlesyndication.com"
+    reason: "advertising"
+
+  - pattern: "adservice.google"
+    reason: "advertising"
+
+  # Generic external services
+  - pattern: "googleapis.com"
+    reason: "external_service"
+
+  - pattern: "gstatic.com"
+    reason: "external_service"

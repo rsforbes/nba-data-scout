@@ -12,6 +12,7 @@ disable=
     unnecessary-lambda,  # Lambdas are fine for simple callbacks
     use-implicit-booleaness-not-comparison,  # Explicit comparisons are clearer
     import-outside-toplevel,  # Allow imports in test functions
+    redefined-outer-name,  # pytest fixtures redefine outer scope names by design
 
 [MESSAGES CONTROL.examples]
 # Examples intentionally share common patterns (engine setup, event handling)
