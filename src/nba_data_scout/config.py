@@ -1,7 +1,7 @@
 """Scout configuration."""
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -12,6 +12,9 @@ from dotenv import load_dotenv
 @dataclass
 class ScoutConfig:  # pylint: disable=too-many-instance-attributes
     """Configuration for Scout crawler.
+
+    All defaults come from scout_config.yaml (single source of truth).
+    Create instances using ScoutConfig.from_file() or provide all parameters.
 
     Attributes:
         max_depth: Maximum crawl depth (0 = seed URLs only, 1 = seed + links, etc.)
@@ -27,19 +30,17 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         registry: Component registry mapping names to module.Class paths
     """
 
-    max_depth: int = 0
-    follow_links: bool = False
-    output_dir: Optional[str] = None
-    event_log_path: str = "events.jsonl"
-    blob_store_path: str = "blobs"
-    engine: str = "playwright"
-    inspectors: List[str] = field(
-        default_factory=lambda: ["html_link", "javascript_link", "next_data"]
-    )
-    enable_processor: bool = True
-    processor_config: str = "config/url_processor.yaml"
-    enable_classifier: bool = True
-    registry: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    max_depth: int
+    follow_links: bool
+    output_dir: str
+    event_log_path: str
+    blob_store_path: str
+    engine: str
+    inspectors: List[str]
+    enable_processor: bool
+    processor_config: str
+    enable_classifier: bool
+    registry: Dict[str, Dict[str, str]]
 
     def __post_init__(self):
         """Validate configuration."""
@@ -80,10 +81,6 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
                         f"got '{inspector}'"
                     )
 
-        # Default output_dir to current directory
-        if self.output_dir is None:
-            self.output_dir = str(Path.cwd() / "scout_output")
-
     @classmethod
     def from_file(
         cls, config_path: Optional[str] = None, env_path: Optional[str] = None
@@ -104,12 +101,15 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
             env_path = ".env"
 
         # Load YAML config (defaults)
-        config_data = {}
         yaml_path = Path(config_path)
         if yaml_path.exists():
             with open(yaml_path, "r", encoding="utf-8") as f:
                 yaml_config = yaml.safe_load(f) or {}
-                config_data = cls._flatten_yaml(yaml_config)
+        else:
+            yaml_config = {}
+
+        # Always flatten to ensure all defaults are present
+        config_data = cls._flatten_yaml(yaml_config)
 
         # Load .env overrides (if file exists)
         env_file_path = Path(env_path)
@@ -143,7 +143,9 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         return {
             "max_depth": yaml_config.get("discovery", {}).get("max_depth", 0),
             "follow_links": yaml_config.get("discovery", {}).get("follow_links", False),
-            "output_dir": yaml_config.get("storage", {}).get("output_dir"),
+            "output_dir": yaml_config.get("storage", {}).get(
+                "output_dir", "./scout_output"
+            ),
             "event_log_path": yaml_config.get("storage", {}).get(
                 "event_log_path", "events.jsonl"
             ),

@@ -252,7 +252,17 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Configuration-driven architecture (YAML + .env + environment variables)
     - Component registries (ENGINES, INSPECTORS) for extensibility
     - Dynamic component loading based on config
-    - 28 unit tests, 100% coverage, 10/10 pylint score
+    - Link following with depth tracking and queue management
+      - Respects follow_links config setting (enable/disable link following)
+      - Respects max_depth config setting (controls crawl depth)
+      - Depth tracking: maintains url_depths dict (url -> depth)
+      - Crawl queue: FIFO queue of URLs to crawl
+      - Parent-child depth calculation: child_depth = parent_depth + 1
+      - Seed URLs start at depth 0
+      - Subscribes to url.accepted (if URLProcessor enabled) or url.discovered
+      - Prevents duplicate crawling with queued_urls set
+      - Event-driven: no polling, responds to url.accepted/url.discovered events
+    - 34 unit tests (28 core + 6 link following), 100% coverage, 10/10 pylint score
   - ScoutConfig (flexible configuration system)
     - YAML files for version-controlled defaults (config/scout_config.yaml)
     - .env files for environment-specific overrides (gitignored)
@@ -260,7 +270,7 @@ See `docs/architecture.md` for detailed architecture documentation.
     - Priority: env vars > .env > YAML > defaults
     - Validation for engines, inspectors, and settings
     - 16 unit tests, 98% coverage, 10/10 pylint score
-  - **Still needed**: Queue management, link following, rate limiting, deduplication
+  - **Still needed**: Rate limiting and respectful crawling
 
 **Next Steps (Phase 1):**
 - Layer 5: Catalog (index of discovered data sources)
@@ -268,10 +278,8 @@ See `docs/architecture.md` for detailed architecture documentation.
   - Deduplication and grouping
   - Export to JSON/CSV
 - Layer 6: Execution (complete remaining features)
-  - Queue management for discovered links
-  - Link following with depth control
-  - Deduplication filtering (pattern-based)
   - Rate limiting and respectful crawling
+  - Concurrent request limiting with semaphores
 - Layer 7: Observability (progress monitoring, catalog export)
   - Progress tracking and metrics
   - Event replay for debugging

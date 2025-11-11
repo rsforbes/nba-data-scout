@@ -31,15 +31,21 @@ async def example_minimal_config():
     print("=== Example 1: Minimal Configuration ===")
     print("Only HTML inspector, no URL classification\n")
 
+    base_config = ScoutConfig.from_file()
     scout = Scout(
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
+            follow_links=False,
             output_dir="examples/output",
             event_log_path="scout_custom_minimal.jsonl",
             blob_store_path="blobs",
+            engine=base_config.engine,
             inspectors=["html_link"],  # Only HTML, skip JS/NextData
+            enable_processor=base_config.enable_processor,
+            processor_config=base_config.processor_config,
             enable_classifier=False,  # Skip URL classification
+            registry=base_config.registry,
         ),
     )
 
@@ -64,15 +70,21 @@ async def example_selective_inspectors():
     print("\n=== Example 2: Selective Inspectors ===")
     print("HTML + JavaScript inspectors, skip NextData\n")
 
+    base_config = ScoutConfig.from_file()
     scout = Scout(
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
+            follow_links=False,
             output_dir="examples/output",
             event_log_path="scout_custom_selective.jsonl",
             blob_store_path="blobs",
+            engine=base_config.engine,
             inspectors=["html_link", "javascript_link"],  # Skip nextdata
+            enable_processor=base_config.enable_processor,
+            processor_config=base_config.processor_config,
             enable_classifier=True,
+            registry=base_config.registry,
         ),
     )
 
@@ -97,14 +109,21 @@ async def example_full_config():
     print("\n=== Example 3: Full Configuration ===")
     print("All inspectors + URL classifier enabled (default)\n")
 
+    base_config = ScoutConfig.from_file()
     scout = Scout(
         seed_urls=["https://example.com"],
         config=ScoutConfig(
             max_depth=0,
+            follow_links=False,
             output_dir="examples/output",
             event_log_path="scout_custom_full.jsonl",
             blob_store_path="blobs",
-            # Defaults: all inspectors, classifier enabled
+            engine=base_config.engine,
+            inspectors=base_config.inspectors,
+            enable_processor=base_config.enable_processor,
+            processor_config=base_config.processor_config,
+            enable_classifier=base_config.enable_classifier,
+            registry=base_config.registry,
         ),
     )
 

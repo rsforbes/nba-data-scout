@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
+from nba_data_scout.config import ScoutConfig
+
 
 @pytest.fixture(autouse=True)
 def clean_env_vars():
@@ -33,70 +35,142 @@ def clean_env_vars():
             del os.environ[key]
 
 
+@pytest.fixture
+def minimal_config():
+    """Provide minimal valid ScoutConfig for tests."""
+
+    return ScoutConfig(
+        max_depth=0,
+        follow_links=False,
+        output_dir="./test_output",
+        event_log_path="events.jsonl",
+        blob_store_path="blobs",
+        engine="playwright",
+        inspectors=["html_link", "javascript_link", "next_data"],
+        enable_processor=True,
+        processor_config="config/url_processor.yaml",
+        enable_classifier=True,
+        registry=ScoutConfig.from_file().registry,
+    )
+
+
+def create_test_config(**overrides):
+    """Create a test config with defaults and optional overrides."""
+
+    defaults = {
+        "max_depth": 0,
+        "follow_links": False,
+        "output_dir": "./test_output",
+        "event_log_path": "events.jsonl",
+        "blob_store_path": "blobs",
+        "engine": "playwright",
+        "inspectors": ["html_link", "javascript_link", "next_data"],
+        "enable_processor": True,
+        "processor_config": "config/url_processor.yaml",
+        "enable_classifier": True,
+        "registry": ScoutConfig.from_file().registry,
+    }
+    defaults.update(overrides)
+    return ScoutConfig(**defaults)
+
+
 class TestScoutConfig:
     """Test ScoutConfig validation."""
 
-    def test_default_config(self):
-        """ScoutConfig has sensible defaults."""
-        from nba_data_scout.config import ScoutConfig
+    def test_default_config_from_file(self):
+        """ScoutConfig.from_file() loads defaults from YAML."""
 
-        config = ScoutConfig()
+        config = ScoutConfig.from_file()
         assert config.max_depth == 0
         assert config.follow_links is False
-        assert config.output_dir is not None
-
-    def test_custom_config(self):
-        """ScoutConfig accepts custom values."""
-        from nba_data_scout.config import ScoutConfig
-
-        config = ScoutConfig(max_depth=2, follow_links=True, output_dir="/tmp/test")
-        assert config.max_depth == 2
-        assert config.follow_links is True
-        assert config.output_dir == "/tmp/test"
-
-    def test_validates_max_depth(self):
-        """ScoutConfig validates max_depth >= 0."""
-        from nba_data_scout.config import ScoutConfig
-
-        with pytest.raises(ValueError, match="max_depth must be >= 0"):
-            ScoutConfig(max_depth=-1)
-
-    def test_default_engine_is_playwright(self):
-        """ScoutConfig defaults to playwright engine."""
-        from nba_data_scout.config import ScoutConfig
-
-        config = ScoutConfig()
+        assert config.output_dir == "./scout_output"
         assert config.engine == "playwright"
-
-    def test_default_inspectors(self):
-        """ScoutConfig defaults to all inspectors enabled."""
-        from nba_data_scout.config import ScoutConfig
-
-        config = ScoutConfig()
         assert "html_link" in config.inspectors
         assert "javascript_link" in config.inspectors
         assert "next_data" in config.inspectors
 
-    def test_custom_inspectors(self):
-        """ScoutConfig accepts custom inspector list."""
-        from nba_data_scout.config import ScoutConfig
+    def test_custom_config(self):
+        """ScoutConfig accepts custom values for all fields."""
 
-        config = ScoutConfig(inspectors=["html_link"])
+        config = create_test_config(
+            max_depth=2,
+            follow_links=True,
+            output_dir="/tmp/test",
+            event_log_path="events.jsonl",
+            blob_store_path="blobs",
+            engine="playwright",
+            inspectors=["html_link"],
+            enable_processor=True,
+            processor_config="config/url_processor.yaml",
+            enable_classifier=False,
+            registry={"engines": {"playwright": "playwright_engine.PlaywrightEngine"}},
+        )
+        assert config.max_depth == 2
+        assert config.follow_links is True
+        assert config.output_dir == "/tmp/test"
         assert config.inspectors == ["html_link"]
+        assert config.enable_classifier is False
+
+    def test_validates_max_depth(self):
+        """ScoutConfig validates max_depth >= 0."""
+
+        with pytest.raises(ValueError, match="max_depth must be >= 0"):
+            ScoutConfig(
+                max_depth=-1,
+                follow_links=False,
+                output_dir="/tmp/test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="playwright",
+                inspectors=["html_link"],
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={
+                    "engines": {"playwright": "playwright_engine.PlaywrightEngine"}
+                },
+            )
 
     def test_validates_invalid_engine(self):
         """ScoutConfig validates engine name."""
-        from nba_data_scout.config import ScoutConfig
 
         with pytest.raises(ValueError, match="engine must be one of"):
-            ScoutConfig(engine="invalid")
+            ScoutConfig(
+                max_depth=0,
+                follow_links=False,
+                output_dir="/tmp/test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="invalid",
+                inspectors=["html_link"],
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={
+                    "engines": {"playwright": "playwright_engine.PlaywrightEngine"}
+                },
+            )
 
     def test_validates_invalid_inspector(self):
         """ScoutConfig validates inspector names."""
-        from nba_data_scout.config import ScoutConfig
 
         with pytest.raises(ValueError, match="inspector must be one of"):
-            ScoutConfig(inspectors=["invalid"])
+            ScoutConfig(
+                max_depth=0,
+                follow_links=False,
+                output_dir="/tmp/test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="playwright",
+                inspectors=["invalid"],
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={
+                    "engines": {"playwright": "playwright_engine.PlaywrightEngine"},
+                    "inspectors": {"html_link": "html_url_inspector.HTMLURLInspector"},
+                },
+            )
 
 
 class TestScoutInterface:
@@ -109,13 +183,12 @@ class TestScoutInterface:
         scout = Scout(seed_urls=["https://www.nba.com"])
         assert scout is not None
 
-    def test_accepts_config(self):
+    def test_accepts_config(self, minimal_config):
         """Scout accepts optional config."""
-        from nba_data_scout.config import ScoutConfig
         from nba_data_scout.scout import Scout
 
-        config = ScoutConfig(max_depth=1)
-        scout = Scout(seed_urls=["https://www.nba.com"], config=config)
+        minimal_config.max_depth = 1
+        scout = Scout(seed_urls=["https://www.nba.com"], config=minimal_config)
         assert scout.config.max_depth == 1
 
     def test_creates_default_config_if_none(self):
@@ -143,10 +216,7 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            config_obj = {"max_depth": 0, "output_dir": tmpdir}
-            from nba_data_scout.config import ScoutConfig
-
-            config = ScoutConfig(**config_obj)
+            config = create_test_config(output_dir=tmpdir)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert scout.event_log is not None
@@ -156,9 +226,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir)
+            config = create_test_config(output_dir=tmpdir)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert scout.blob_store is not None
@@ -168,9 +237,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir)
+            config = create_test_config(output_dir=tmpdir)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert scout.engine is not None
@@ -180,9 +248,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir)
+            config = create_test_config(output_dir=tmpdir)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             # Should have HTML, JavaScript, NextData inspectors
@@ -193,9 +260,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, enable_classifier=True)
+            config = create_test_config(output_dir=tmpdir, enable_classifier=True)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert scout.url_classifier is not None
@@ -205,9 +271,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, enable_classifier=False)
+            config = create_test_config(output_dir=tmpdir, enable_classifier=False)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert scout.url_classifier is None
@@ -217,10 +282,9 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
             # Only HTML inspector
-            config = ScoutConfig(output_dir=tmpdir, inspectors=["html_link"])
+            config = create_test_config(output_dir=tmpdir, inspectors=["html_link"])
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert len(scout.inspectors) == 1
@@ -231,9 +295,8 @@ class TestScoutComponentWiring:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, engine="playwright")
+            config = create_test_config(output_dir=tmpdir, engine="playwright")
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             assert isinstance(scout.engine, PlaywrightEngine)
@@ -280,7 +343,6 @@ storage:
 
     def test_config_instance_takes_precedence(self):
         """Scout prefers direct config instance over file paths."""
-        from nba_data_scout.config import ScoutConfig
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
@@ -299,7 +361,7 @@ storage:
             )
 
             # Direct config instance should win
-            config_instance = ScoutConfig(max_depth=10, output_dir=tmpdir)
+            config_instance = create_test_config(max_depth=10, output_dir=tmpdir)
             scout = Scout(
                 seed_urls=["https://www.nba.com"],
                 config=config_instance,
@@ -359,9 +421,8 @@ class TestScoutDiscovery:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, max_depth=0)
+            config = create_test_config(output_dir=tmpdir, max_depth=0)
             scout = Scout(seed_urls=["https://example.com"], config=config)
 
             # Should be awaitable
@@ -374,9 +435,8 @@ class TestScoutDiscovery:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, max_depth=0)
+            config = create_test_config(output_dir=tmpdir, max_depth=0)
             scout = Scout(seed_urls=["https://example.com"], config=config)
 
             await scout.discover()
@@ -391,9 +451,10 @@ class TestScoutDiscovery:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir, max_depth=0, follow_links=False)
+            config = create_test_config(
+                output_dir=tmpdir, max_depth=0, follow_links=False
+            )
             scout = Scout(seed_urls=["https://example.com"], config=config)
 
             await scout.discover()
@@ -407,11 +468,271 @@ class TestScoutDiscovery:
         from nba_data_scout.scout import Scout
 
         with TemporaryDirectory() as tmpdir:
-            from nba_data_scout.config import ScoutConfig
 
-            config = ScoutConfig(output_dir=tmpdir)
+            config = create_test_config(output_dir=tmpdir)
             scout = Scout(seed_urls=["https://www.nba.com"], config=config)
 
             # Should have close() method
             assert hasattr(scout, "close")
+            scout.close()
+
+
+class TestScoutLinkFollowing:
+    """Test Scout link following behavior."""
+
+    @pytest.mark.asyncio
+    async def test_follow_links_false_only_crawls_seeds(self):
+        """Scout with follow_links=False only crawls seed URLs."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            # Configure Scout with follow_links=False
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=False,
+                max_depth=5,  # Should be ignored when follow_links=False
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            # Create Scout
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            # Replace engine with fake that simulates discovering links
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ]
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            # Discover
+            await scout.discover()
+
+            # Should only crawl seed URL
+            assert len(fake_engine.discovered_urls) == 1
+            assert fake_engine.discovered_urls[0] == "https://example.com"
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_follow_links_true_max_depth_0_only_crawls_seeds(self):
+        """Scout with follow_links=True but max_depth=0 only crawls seeds."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=0,  # Only seeds
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ]
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            await scout.discover()
+
+            # Should only crawl seed (depth 0)
+            assert len(fake_engine.discovered_urls) == 1
+            assert fake_engine.discovered_urls[0] == "https://example.com"
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_follow_links_true_max_depth_1_crawls_one_level(self):
+        """Scout with max_depth=1 crawls seed + discovered links."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            # Setup URL hierarchy
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ],
+                "https://example.com/page1": [
+                    "https://example.com/page1/deep"  # Depth 2 - should NOT crawl
+                ],
+                "https://example.com/page2": [
+                    "https://example.com/page2/deep"  # Depth 2 - should NOT crawl
+                ],
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            # Wire up HTML inspector to discover links
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            await scout.discover()
+
+            # Should crawl: seed (depth 0) + 2 pages (depth 1) = 3 total
+            assert len(fake_engine.discovered_urls) == 3
+            assert "https://example.com" in fake_engine.discovered_urls
+            assert "https://example.com/page1" in fake_engine.discovered_urls
+            assert "https://example.com/page2" in fake_engine.discovered_urls
+
+            # Should NOT crawl depth 2
+            assert "https://example.com/page1/deep" not in fake_engine.discovered_urls
+            assert "https://example.com/page2/deep" not in fake_engine.discovered_urls
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_follow_links_true_max_depth_2_crawls_two_levels(self):
+        """Scout with max_depth=2 crawls seed + 2 levels of links."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=2,
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            url_map = {
+                "https://example.com": ["https://example.com/page1"],
+                "https://example.com/page1": ["https://example.com/page1/deep"],
+                "https://example.com/page1/deep": [
+                    # Depth 3 - should NOT crawl
+                    "https://example.com/page1/deep/deeper"
+                ],
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            await scout.discover()
+
+            # Should crawl: seed (0) + page1 (1) + deep (2) = 3 total
+            assert len(fake_engine.discovered_urls) == 3
+            assert "https://example.com" in fake_engine.discovered_urls
+            assert "https://example.com/page1" in fake_engine.discovered_urls
+            assert "https://example.com/page1/deep" in fake_engine.discovered_urls
+
+            # Should NOT crawl depth 3
+            assert (
+                "https://example.com/page1/deep/deeper"
+                not in fake_engine.discovered_urls
+            )
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_tracks_url_depths_correctly(self):
+        """Scout tracks URL depths correctly."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=2,
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            url_map = {
+                "https://example.com": ["https://example.com/page1"],
+                "https://example.com/page1": ["https://example.com/page1/deep"],
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            await scout.discover()
+
+            # Check depths
+            assert scout.crawl_state.url_depths["https://example.com"] == 0
+            assert scout.crawl_state.url_depths["https://example.com/page1"] == 1
+            assert scout.crawl_state.url_depths["https://example.com/page1/deep"] == 2
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_multiple_seed_urls_all_depth_zero(self):
+        """Scout treats all seed URLs as depth 0."""
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=0,
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            # Multiple seed URLs
+            scout = Scout(
+                seed_urls=[
+                    "https://example.com",
+                    "https://other.com",
+                ],
+                config=config,
+            )
+
+            url_map = {
+                "https://example.com": ["https://example.com/page1"],
+                "https://other.com": ["https://other.com/page1"],
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            await scout.discover()
+
+            # Both seeds should be crawled at depth 0
+            assert len(fake_engine.discovered_urls) == 2
+            assert "https://example.com" in fake_engine.discovered_urls
+            assert "https://other.com" in fake_engine.discovered_urls
+
+            # Both should be depth 0
+            assert scout.crawl_state.url_depths["https://example.com"] == 0
+            assert scout.crawl_state.url_depths["https://other.com"] == 0
+
             scout.close()

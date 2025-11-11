@@ -1,14 +1,24 @@
 """Scout orchestrator - wires all components together."""
 
 import importlib
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
 from nba_data_scout.config import ScoutConfig
-from nba_data_scout.event_log.file_event_log import FileEventLog
+from nba_data_scout.event_log.event_log import EventLog
 from nba_data_scout.filtering.url_classifier import URLClassifier
 from nba_data_scout.filtering.url_processor import URLProcessor
 from nba_data_scout.storage.blob_store import BlobStore
+
+
+@dataclass
+class CrawlState:
+    """Manages link following state during crawl."""
+
+    url_depths: dict[str, int] = field(default_factory=dict)
+    crawl_queue: list[str] = field(default_factory=list)
+    queued_urls: set[str] = field(default_factory=set)
 
 
 class Scout:
@@ -23,12 +33,14 @@ class Scout:
         scout.close()
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-positional-arguments
         self,
         seed_urls: List[str],
         config: Optional[ScoutConfig] = None,
         config_path: Optional[str] = None,
         env_path: Optional[str] = None,
+        event_log: Optional[EventLog] = None,
+        blob_store: Optional[BlobStore] = None,
     ) -> None:
         """Initialize Scout.
 
@@ -37,42 +49,39 @@ class Scout:
             config: Optional configuration instance. Takes precedence over file paths.
             config_path: Path to YAML config file. Defaults to config/scout_config.yaml
             env_path: Path to .env file. Defaults to .env
+            event_log: Optional EventLog instance for dependency injection (testing).
+            blob_store: Optional BlobStore instance for dependency injection (testing).
 
         Note:
-            Priority: config > config_path/env_path > defaults
+            Priority: config > config_path/env_path > defaults from YAML
             If config is provided, config_path and env_path are ignored.
             If config_path or env_path are provided, loads from files.
-            Otherwise, attempts to load from default paths.
+            Otherwise, loads from default config/scout_config.yaml.
+
+            Dependencies (event_log, blob_store) use or-pattern:
+            Injected instances take precedence, otherwise creates from config.
         """
         self.seed_urls = seed_urls
 
-        # Determine configuration source
-        if config is not None:
-            # Direct config instance (highest priority)
-            self.config = config
-            # If no registry, load from default config file
-            if not self.config.registry:
-                default_config = ScoutConfig.from_file()
-                self.config.registry = default_config.registry
-        elif config_path is not None or env_path is not None:
-            # Load from specified file paths
-            self.config = ScoutConfig.from_file(
-                config_path=config_path, env_path=env_path
+        # Configuration: config arg > from_file(paths) > from_file(defaults)
+        self.config = (
+            config
+            or (
+                ScoutConfig.from_file(config_path=config_path, env_path=env_path)
+                if config_path or env_path
+                else None
             )
-        else:
-            # Try default file paths, fallback to defaults
-            self.config = ScoutConfig.from_file()
+            or ScoutConfig.from_file()
+        )
 
-        # Create output directory
-        output_dir = Path(self.config.output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
+        # Ensure registry is loaded
+        if not self.config.registry:
+            default_config = ScoutConfig.from_file()
+            self.config.registry = default_config.registry
 
-        # Create event log and blob store using configurable paths
-        log_path = output_dir / self.config.event_log_path
-        blob_path = output_dir / self.config.blob_store_path
-
-        self.event_log = FileEventLog(str(log_path))
-        self.blob_store = BlobStore(str(blob_path))
+        # Dependencies: injected instances or create from config
+        self.event_log = event_log or self._create_event_log()
+        self.blob_store = blob_store or self._create_blob_store()
 
         # Dynamically create discovery engine from registry
         engine_class = self._load_component("engines", self.config.engine)
@@ -95,6 +104,33 @@ class Scout:
         self.url_classifier = None
         if self.config.enable_classifier:
             self.url_classifier = URLClassifier(self.event_log)
+
+        # Link following state
+        self.crawl_state = CrawlState()
+
+    def _create_event_log(self) -> EventLog:
+        """Create FileEventLog from config paths.
+
+        Returns:
+            FileEventLog instance
+        """
+        from nba_data_scout.event_log.file_event_log import FileEventLog
+
+        output_dir = Path(self.config.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        log_path = output_dir / self.config.event_log_path
+        return FileEventLog(str(log_path))
+
+    def _create_blob_store(self) -> BlobStore:
+        """Create BlobStore from config paths.
+
+        Returns:
+            BlobStore instance
+        """
+        output_dir = Path(self.config.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        blob_path = output_dir / self.config.blob_store_path
+        return BlobStore(str(blob_path))
 
     def _load_component(self, category: str, name: str):
         """Dynamically load a component class from the registry.
@@ -141,14 +177,51 @@ class Scout:
         module = importlib.import_module(full_module)
         return getattr(module, class_name)
 
+    def _on_url_discovered(self, event) -> None:
+        """Handle url.discovered or url.accepted events.
+
+        Calculates depth and adds URLs to crawl queue if within max_depth.
+
+        Args:
+            event: url.discovered or url.accepted event
+        """
+        url = event.data["url"]
+        discovered_from = event.data.get("discovered_from", "")
+
+        # Skip if already queued
+        if url in self.crawl_state.queued_urls:
+            return
+
+        # Calculate depth from parent
+        parent_depth = self.crawl_state.url_depths.get(discovered_from, 0)
+        child_depth = parent_depth + 1
+
+        # Only queue if within max_depth
+        if child_depth <= self.config.max_depth:
+            self.crawl_state.url_depths[url] = child_depth
+            self.crawl_state.crawl_queue.append(url)
+            self.crawl_state.queued_urls.add(url)
+
     async def discover(self) -> None:
         """Discover data sources from seed URLs.
 
         Crawls seed URLs and optionally follows links based on config.
         """
+        # Initialize seed URLs at depth 0
+        for url in self.seed_urls:
+            self.crawl_state.url_depths[url] = 0
+            self.crawl_state.queued_urls.add(url)  # Mark as queued
+
         # Start URL processor (if enabled)
         if self.url_processor:
             self.url_processor.start()
+
+        # Subscribe to url events if following links
+        if self.config.follow_links:
+            # If URLProcessor is enabled, subscribe to url.accepted (filtered URLs)
+            # If URLProcessor is disabled, subscribe to url.discovered (all URLs)
+            event_type = "url.accepted" if self.url_processor else "url.discovered"
+            self.event_log.subscribe(event_type, self._on_url_discovered)
 
         await self.engine.start()
 
@@ -157,8 +230,11 @@ class Scout:
             for url in self.seed_urls:
                 await self.engine.discover(url)
 
-            # TODO: Implement link following based on config.follow_links and max_depth
-            # For now, just crawl seed URLs (max_depth=0)
+            # Follow links (if enabled)
+            if self.config.follow_links:
+                while self.crawl_state.crawl_queue:
+                    url = self.crawl_state.crawl_queue.pop(0)
+                    await self.engine.discover(url)
 
         finally:
             await self.engine.stop()

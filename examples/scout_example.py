@@ -26,7 +26,10 @@ from nba_data_scout.scout import Scout
 async def main():
     """Crawl NBA.com using Scout - simple orchestrator API."""
 
-    # Create Scout with minimal configuration
+    # Load default config and customize for this example
+    base_config = ScoutConfig.from_file()
+
+    # Create Scout with customized configuration
     scout = Scout(
         seed_urls=["https://www.nba.com"],
         config=ScoutConfig(
@@ -35,6 +38,12 @@ async def main():
             output_dir="examples/output",
             event_log_path="scout_events.jsonl",
             blob_store_path="blobs",  # Shared across all examples
+            engine=base_config.engine,
+            inspectors=base_config.inspectors,
+            enable_processor=base_config.enable_processor,
+            processor_config=base_config.processor_config,
+            enable_classifier=base_config.enable_classifier,
+            registry=base_config.registry,
         ),
     )
 

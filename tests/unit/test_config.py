@@ -33,13 +33,13 @@ def clean_env_vars():
 
 
 class TestScoutConfigDefaults:
-    """Test ScoutConfig default values."""
+    """Test ScoutConfig default values from YAML."""
 
-    def test_default_values(self):
-        """ScoutConfig has sensible defaults."""
+    def test_default_values_from_yaml(self):
+        """ScoutConfig.from_file() loads defaults from YAML."""
         from nba_data_scout.config import ScoutConfig
 
-        config = ScoutConfig()
+        config = ScoutConfig.from_file()
         assert config.max_depth == 0
         assert config.follow_links is False
         assert config.output_dir is not None
@@ -55,9 +55,14 @@ class TestScoutConfigDefaults:
             max_depth=2,
             follow_links=True,
             output_dir="/tmp/test",
+            event_log_path="events.jsonl",
+            blob_store_path="blobs",
             engine="playwright",
             inspectors=["html_link"],
+            enable_processor=True,
+            processor_config="config/url_processor.yaml",
             enable_classifier=False,
+            registry={"engines": {"playwright": "playwright_engine.PlaywrightEngine"}},
         )
         assert config.max_depth == 2
         assert config.follow_links is True
@@ -75,21 +80,62 @@ class TestScoutConfigValidation:
         from nba_data_scout.config import ScoutConfig
 
         with pytest.raises(ValueError, match="max_depth must be >= 0"):
-            ScoutConfig(max_depth=-1)
+            ScoutConfig(
+                max_depth=-1,  # Invalid max_depth
+                follow_links=False,
+                output_dir="./test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="playwright",
+                inspectors=["html_link"],
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={
+                    "engines": {"playwright": "playwright_engine.PlaywrightEngine"}
+                },
+            )
 
     def test_validates_engine(self):
         """ScoutConfig validates engine name."""
         from nba_data_scout.config import ScoutConfig
 
         with pytest.raises(ValueError, match="engine must be one of"):
-            ScoutConfig(engine="invalid")
+            ScoutConfig(
+                max_depth=0,
+                follow_links=False,
+                output_dir="./test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="invalid",  # Invalid engine
+                inspectors=["html_link"],
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={"engines": {}, "inspectors": {}},
+            )
 
     def test_validates_inspectors(self):
         """ScoutConfig validates inspector names."""
         from nba_data_scout.config import ScoutConfig
 
         with pytest.raises(ValueError, match="inspector must be one of"):
-            ScoutConfig(inspectors=["invalid"])
+            ScoutConfig(
+                max_depth=0,
+                follow_links=False,
+                output_dir="./test",
+                event_log_path="events.jsonl",
+                blob_store_path="blobs",
+                engine="playwright",
+                inspectors=["invalid"],  # Invalid inspector
+                enable_processor=True,
+                processor_config="config/url_processor.yaml",
+                enable_classifier=True,
+                registry={
+                    "engines": {"playwright": "playwright_engine.PlaywrightEngine"},
+                    "inspectors": {},
+                },
+            )
 
 
 class TestScoutConfigFromFile:

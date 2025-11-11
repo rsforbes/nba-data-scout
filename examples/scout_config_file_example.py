@@ -43,12 +43,22 @@ async def example_default_config():
 
     # Uses defaults from config/scout_config.yaml
     # Override paths to keep example output in examples/output
+    base_config = ScoutConfig.from_file()
+
     scout = Scout(
         seed_urls=["https://example.com"],
         config=ScoutConfig(
+            max_depth=base_config.max_depth,
+            follow_links=base_config.follow_links,
             output_dir="examples/output",
             event_log_path="scout_config_defaults.jsonl",
             blob_store_path="blobs",  # Shared
+            engine=base_config.engine,
+            inspectors=base_config.inspectors,
+            enable_processor=base_config.enable_processor,
+            processor_config=base_config.processor_config,
+            enable_classifier=base_config.enable_classifier,
+            registry=base_config.registry,
         ),
     )
 
