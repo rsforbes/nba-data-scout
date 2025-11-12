@@ -5,7 +5,7 @@ description = "Intelligent web crawler that identifies NBA.com data sources of i
 authors = [
     {name = "Randy Forbes"}
 ]
-license = {text = "MIT"}
+license = "MIT"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
