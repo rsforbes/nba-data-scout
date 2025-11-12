@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+
+    volumes:
+      - ..:/workspaces/nba-data-scout:cached
+
+    # Use a non-root user matching the devcontainer.json configuration
+    user: vscode
+
+    # Keep container running for development
+    command: sleep infinity
+
+    # Network for inter-container communication
+    networks:
+      - nba-scout-network
+
+    # Access to Ollama service
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: nba-scout-ollama
+
+    ports:
+      - "11434:11434"
+
+    volumes:
+      - ollama-models:/root/.ollama
+
+    # GPU configuration for NVIDIA GPUs
+    # Requires NVIDIA Container Toolkit installed in WSL2
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    networks:
+      - nba-scout-network
+
+    restart: unless-stopped
+
+    # Health check to ensure Ollama is ready
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  nba-scout-network:
+    driver: bridge
+
+volumes:
+  ollama-models:
+    driver: local

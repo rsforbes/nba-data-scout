@@ -1,15 +1,16 @@
 {
     // Display name for this dev container configuration
     "name": "NBA Data Scout",
-    
-    // Build configuration for the container
-    "build": {
-        // Path to the Dockerfile relative to the build context
-        "dockerfile": "Dockerfile",
-        // Build context directory - ".." means parent directory of .devcontainer folder
-        // This allows Docker to access project files outside the .devcontainer directory
-        "context": ".."
-    },
+
+    // Use docker-compose to orchestrate multiple containers
+    // This starts both the dev container and Ollama service
+    "dockerComposeFile": "docker-compose.yml",
+
+    // Specify which service to use as the dev container
+    "service": "app",
+
+    // Set the workspace folder inside the container
+    "workspaceFolder": "/workspaces/nba-data-scout",
     
     // VS Code specific customizations
     "customizations": {
@@ -51,9 +52,9 @@
         }
     },
     
-    // Ports to forward from container to host (empty array = no ports forwarded)
-    // Add port numbers here if your application serves web content (e.g., [8000, 3000])
-    "forwardPorts": [],
+    // Ports to forward from container to host
+    // 11434: Ollama API endpoint for LLM inference
+    "forwardPorts": [11434],
     
     // User to connect as when attaching to the container
     // "vscode" user has proper permissions and development tools pre-configured

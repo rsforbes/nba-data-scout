@@ -15,6 +15,9 @@ dependencies = [
     "python-dotenv (>=1.2.1,<2.0.0)"
 ]
 
+[project.scripts]
+scout-ai = "nba_data_scout.cli.scout_ai:main"
+
 [dependency-groups]
 dev = [
     "pylint (>=3.3.8,<4.0.0)",
@@ -24,6 +27,9 @@ dev = [
     "isort (>=6.0.1,<7.0.0)",
     "pytest-cov (>=7.0.0,<8.0.0)",
     "pytest-asyncio (>=1.2.0,<2.0.0)"
+]
+ai = [
+    "ollama (>=0.4.7,<1.0.0)"
 ]
 
 
