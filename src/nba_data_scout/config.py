@@ -19,6 +19,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
     Attributes:
         max_depth: Maximum crawl depth (0 = seed URLs only, 1 = seed + links, etc.)
         follow_links: Whether to follow discovered links
+        rate_limit_delay: Delay in seconds between requests (0 = no delay)
         output_dir: Directory for event logs and blob storage
         event_log_path: Path to event log file (relative to output_dir)
         blob_store_path: Path to blob storage directory (relative to output_dir)
@@ -32,6 +33,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
 
     max_depth: int
     follow_links: bool
+    rate_limit_delay: float
     output_dir: str
     event_log_path: str
     blob_store_path: str
@@ -46,6 +48,9 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         """Validate configuration."""
         if self.max_depth < 0:
             raise ValueError("max_depth must be >= 0")
+
+        if self.rate_limit_delay < 0:
+            raise ValueError("rate_limit_delay must be >= 0")
 
         # Validate engine against registry (if registry is loaded)
         if self.registry and "engines" in self.registry:
@@ -143,6 +148,9 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         return {
             "max_depth": yaml_config.get("discovery", {}).get("max_depth", 0),
             "follow_links": yaml_config.get("discovery", {}).get("follow_links", False),
+            "rate_limit_delay": yaml_config.get("discovery", {}).get(
+                "rate_limit_delay", 1.0
+            ),
             "output_dir": yaml_config.get("storage", {}).get(
                 "output_dir", "./scout_output"
             ),
@@ -180,6 +188,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         - SCOUT_INSPECTORS (comma-separated)
         - SCOUT_MAX_DEPTH
         - SCOUT_FOLLOW_LINKS
+        - SCOUT_RATE_LIMIT_DELAY
         - SCOUT_ENABLE_CLASSIFIER
 
         Args:
@@ -211,6 +220,11 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         if os.getenv("SCOUT_FOLLOW_LINKS"):
             value = os.getenv("SCOUT_FOLLOW_LINKS", "false").lower()
             config_data["follow_links"] = value in ("true", "1", "yes")
+
+        if os.getenv("SCOUT_RATE_LIMIT_DELAY"):
+            config_data["rate_limit_delay"] = float(
+                os.getenv("SCOUT_RATE_LIMIT_DELAY", "1.0")
+            )
 
         if os.getenv("SCOUT_ENABLE_CLASSIFIER"):
             value = os.getenv("SCOUT_ENABLE_CLASSIFIER", "true").lower()

@@ -54,6 +54,7 @@ class TestScoutConfigDefaults:
         config = ScoutConfig(
             max_depth=2,
             follow_links=True,
+            rate_limit_delay=0.0,
             output_dir="/tmp/test",
             event_log_path="events.jsonl",
             blob_store_path="blobs",
@@ -83,6 +84,7 @@ class TestScoutConfigValidation:
             ScoutConfig(
                 max_depth=-1,  # Invalid max_depth
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="./test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -104,6 +106,7 @@ class TestScoutConfigValidation:
             ScoutConfig(
                 max_depth=0,
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="./test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -123,6 +126,7 @@ class TestScoutConfigValidation:
             ScoutConfig(
                 max_depth=0,
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="./test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",

@@ -42,6 +42,7 @@ def minimal_config():
     return ScoutConfig(
         max_depth=0,
         follow_links=False,
+        rate_limit_delay=0.0,  # No delay for tests
         output_dir="./test_output",
         event_log_path="events.jsonl",
         blob_store_path="blobs",
@@ -60,6 +61,7 @@ def create_test_config(**overrides):
     defaults = {
         "max_depth": 0,
         "follow_links": False,
+        "rate_limit_delay": 0.0,  # No delay for tests
         "output_dir": "./test_output",
         "event_log_path": "events.jsonl",
         "blob_store_path": "blobs",
@@ -118,6 +120,7 @@ class TestScoutConfig:
             ScoutConfig(
                 max_depth=-1,
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -138,6 +141,7 @@ class TestScoutConfig:
             ScoutConfig(
                 max_depth=0,
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -158,6 +162,7 @@ class TestScoutConfig:
             ScoutConfig(
                 max_depth=0,
                 follow_links=False,
+                rate_limit_delay=0.0,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -734,5 +739,104 @@ class TestScoutLinkFollowing:
             # Both should be depth 0
             assert scout.crawl_state.url_depths["https://example.com"] == 0
             assert scout.crawl_state.url_depths["https://other.com"] == 0
+
+            scout.close()
+
+
+class TestScoutRateLimiting:
+    """Test Scout rate limiting behavior."""
+
+    @pytest.mark.asyncio
+    async def test_rate_limit_delay_zero_no_delay(self):
+        """Scout with rate_limit_delay=0 has no delay between requests."""
+        import time
+
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                rate_limit_delay=0.0,  # No delay
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            # Create fake engine with links
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ]
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            # Measure time
+            start_time = time.time()
+            await scout.discover()
+            elapsed_time = time.time() - start_time
+
+            # Should crawl 3 URLs (1 seed + 2 links) with no delay
+            assert len(fake_engine.discovered_urls) == 3
+
+            # With no delay, should complete very quickly (< 0.5 seconds)
+            assert elapsed_time < 0.5
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_rate_limit_delay_respected(self):
+        """Scout with rate_limit_delay > 0 delays between requests."""
+        import time
+
+        from nba_data_scout.scout import Scout
+        from tests.fakes.fake_engine import FakeEngine
+
+        with TemporaryDirectory() as tmpdir:
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                rate_limit_delay=0.1,  # 100ms delay
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            # Create fake engine with 2 links
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ]
+            }
+            fake_engine = FakeEngine(scout.event_log, scout.blob_store, url_map)
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            # Measure time
+            start_time = time.time()
+            await scout.discover()
+            elapsed_time = time.time() - start_time
+
+            # Should crawl 3 URLs (1 seed + 2 links)
+            assert len(fake_engine.discovered_urls) == 3
+
+            # With 0.1s delay, 3 URLs should take at least 0.2 seconds
+            # (delay between request 1->2 and 2->3)
+            assert elapsed_time >= 0.2
 
             scout.close()

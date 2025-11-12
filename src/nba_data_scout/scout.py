@@ -206,7 +206,10 @@ class Scout:
         """Discover data sources from seed URLs.
 
         Crawls seed URLs and optionally follows links based on config.
+        Respects rate_limit_delay between requests.
         """
+        import asyncio
+
         # Initialize seed URLs at depth 0
         for url in self.seed_urls:
             self.crawl_state.url_depths[url] = 0
@@ -227,13 +230,19 @@ class Scout:
 
         try:
             # Crawl seed URLs
-            for url in self.seed_urls:
+            for i, url in enumerate(self.seed_urls):
+                # Add delay before requests (except the first one)
+                if i > 0 and self.config.rate_limit_delay > 0:
+                    await asyncio.sleep(self.config.rate_limit_delay)
                 await self.engine.discover(url)
 
             # Follow links (if enabled)
             if self.config.follow_links:
                 while self.crawl_state.crawl_queue:
                     url = self.crawl_state.crawl_queue.pop(0)
+                    # Add delay before each followed link
+                    if self.config.rate_limit_delay > 0:
+                        await asyncio.sleep(self.config.rate_limit_delay)
                     await self.engine.discover(url)
 
         finally:

@@ -33,6 +33,9 @@ discovery:
   max_depth: 0         # 0 = seed URLs only, 1 = seed + links, etc.
   follow_links: false  # Whether to follow discovered links
 
+  # Rate limiting (respectful crawling)
+  rate_limit_delay: 1.0  # Delay in seconds between requests (0 = no delay)
+
 # Filtering settings
 filtering:
   # Enable URL processing (deduplication + filtering)

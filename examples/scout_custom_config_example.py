@@ -37,6 +37,7 @@ async def example_minimal_config():
         config=ScoutConfig(
             max_depth=0,
             follow_links=False,
+            rate_limit_delay=base_config.rate_limit_delay,
             output_dir="examples/output",
             event_log_path="scout_custom_minimal.jsonl",
             blob_store_path="blobs",
@@ -76,6 +77,7 @@ async def example_selective_inspectors():
         config=ScoutConfig(
             max_depth=0,
             follow_links=False,
+            rate_limit_delay=base_config.rate_limit_delay,
             output_dir="examples/output",
             event_log_path="scout_custom_selective.jsonl",
             blob_store_path="blobs",
@@ -115,6 +117,7 @@ async def example_full_config():
         config=ScoutConfig(
             max_depth=0,
             follow_links=False,
+            rate_limit_delay=base_config.rate_limit_delay,
             output_dir="examples/output",
             event_log_path="scout_custom_full.jsonl",
             blob_store_path="blobs",
