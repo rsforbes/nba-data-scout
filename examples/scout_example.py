@@ -36,6 +36,7 @@ async def main():
             max_depth=0,  # Only crawl seed URL (don't follow links)
             follow_links=False,
             rate_limit_delay=base_config.rate_limit_delay,
+            max_concurrent_requests=base_config.max_concurrent_requests,
             output_dir="examples/output",
             event_log_path="scout_events.jsonl",
             blob_store_path="blobs",  # Shared across all examples

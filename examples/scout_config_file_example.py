@@ -51,6 +51,7 @@ async def example_default_config():
             max_depth=base_config.max_depth,
             follow_links=base_config.follow_links,
             rate_limit_delay=base_config.rate_limit_delay,
+            max_concurrent_requests=base_config.max_concurrent_requests,
             output_dir="examples/output",
             event_log_path="scout_config_defaults.jsonl",
             blob_store_path="blobs",  # Shared

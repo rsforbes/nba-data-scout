@@ -35,6 +35,7 @@ discovery:
 
   # Rate limiting (respectful crawling)
   rate_limit_delay: 1.0  # Delay in seconds between requests (0 = no delay)
+  max_concurrent_requests: 5  # Maximum concurrent requests (limits memory/network usage)
 
 # Filtering settings
 filtering:

@@ -5,7 +5,12 @@ Tests are organized by feature:
 - TestScoutInterface: Basic interface and setup
 - TestScoutComponentWiring: Component initialization
 - TestScoutDiscovery: Discovery workflow
+- TestScoutLinkFollowing: Link following with depth tracking
+- TestScoutRateLimiting: Rate limiting between requests
+- TestScoutConcurrentRequests: Concurrent request limiting
 """
+
+# pylint: disable=too-many-lines
 
 import os
 from tempfile import TemporaryDirectory
@@ -43,6 +48,7 @@ def minimal_config():
         max_depth=0,
         follow_links=False,
         rate_limit_delay=0.0,  # No delay for tests
+        max_concurrent_requests=5,
         output_dir="./test_output",
         event_log_path="events.jsonl",
         blob_store_path="blobs",
@@ -62,6 +68,7 @@ def create_test_config(**overrides):
         "max_depth": 0,
         "follow_links": False,
         "rate_limit_delay": 0.0,  # No delay for tests
+        "max_concurrent_requests": 5,
         "output_dir": "./test_output",
         "event_log_path": "events.jsonl",
         "blob_store_path": "blobs",
@@ -121,6 +128,7 @@ class TestScoutConfig:
                 max_depth=-1,
                 follow_links=False,
                 rate_limit_delay=0.0,
+                max_concurrent_requests=5,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -142,6 +150,7 @@ class TestScoutConfig:
                 max_depth=0,
                 follow_links=False,
                 rate_limit_delay=0.0,
+                max_concurrent_requests=5,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -163,6 +172,7 @@ class TestScoutConfig:
                 max_depth=0,
                 follow_links=False,
                 rate_limit_delay=0.0,
+                max_concurrent_requests=5,
                 output_dir="/tmp/test",
                 event_log_path="events.jsonl",
                 blob_store_path="blobs",
@@ -838,5 +848,253 @@ class TestScoutRateLimiting:
             # With 0.1s delay, 3 URLs should take at least 0.2 seconds
             # (delay between request 1->2 and 2->3)
             assert elapsed_time >= 0.2
+
+            scout.close()
+
+
+class TestScoutConcurrentRequests:
+    """Test Scout concurrent request limiting."""
+
+    @pytest.mark.asyncio
+    async def test_respects_max_concurrent_requests(self):
+        """Scout limits concurrent requests to max_concurrent_requests."""
+        import asyncio
+
+        from nba_data_scout.scout import Scout
+
+        with TemporaryDirectory() as tmpdir:
+            # Create config with max_concurrent_requests=2
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                rate_limit_delay=0.0,  # No rate limiting delay
+                max_concurrent_requests=2,  # Limit to 2 concurrent requests
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            # Create URL map with 1 seed + 4 discovered links
+            from tests.fakes.fake_engine import FakeEngine
+
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                    "https://example.com/page3",
+                    "https://example.com/page4",
+                ]
+            }
+
+            # Track concurrent requests
+            concurrent_count = 0
+            max_concurrent = 0
+            lock = asyncio.Lock()
+
+            class ConcurrencyTrackingEngine(FakeEngine):
+                """FakeEngine that tracks concurrent requests."""
+
+                async def discover(self, url: str) -> None:
+                    """Track concurrent requests during discovery."""
+                    nonlocal concurrent_count, max_concurrent
+
+                    # Increment concurrent count
+                    async with lock:
+                        concurrent_count += 1
+                        max_concurrent = max(max_concurrent, concurrent_count)
+
+                    # Simulate I/O delay
+                    await asyncio.sleep(0.1)
+
+                    # Call parent discover
+                    await super().discover(url)
+
+                    # Decrement concurrent count
+                    async with lock:
+                        concurrent_count -= 1
+
+            fake_engine = ConcurrencyTrackingEngine(
+                scout.event_log, scout.blob_store, url_map
+            )
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            # Run discovery
+            await scout.discover()
+
+            # Should have crawled all 5 URLs
+            assert len(fake_engine.discovered_urls) == 5
+
+            # Max concurrent should not exceed configured limit
+            assert (
+                max_concurrent <= 2
+            ), f"Expected max 2 concurrent, got {max_concurrent}"
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_max_concurrent_requests_one_runs_sequentially(self):
+        """Scout with max_concurrent_requests=1 runs sequentially."""
+        import asyncio
+
+        from nba_data_scout.scout import Scout
+
+        with TemporaryDirectory() as tmpdir:
+            # Create config with max_concurrent_requests=1
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                rate_limit_delay=0.0,
+                max_concurrent_requests=1,  # Force sequential
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            from tests.fakes.fake_engine import FakeEngine
+
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                ]
+            }
+
+            # Track concurrent requests
+            concurrent_count = 0
+            max_concurrent = 0
+            lock = asyncio.Lock()
+
+            class ConcurrencyTrackingEngine(FakeEngine):
+                """FakeEngine that tracks concurrent requests."""
+
+                async def discover(self, url: str) -> None:
+                    """Track concurrent requests during discovery."""
+                    nonlocal concurrent_count, max_concurrent
+
+                    async with lock:
+                        concurrent_count += 1
+                        max_concurrent = max(max_concurrent, concurrent_count)
+
+                    await asyncio.sleep(0.05)
+                    await super().discover(url)
+
+                    async with lock:
+                        concurrent_count -= 1
+
+            fake_engine = ConcurrencyTrackingEngine(
+                scout.event_log, scout.blob_store, url_map
+            )
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            await scout.discover()
+
+            # Should have crawled all 3 URLs
+            assert len(fake_engine.discovered_urls) == 3
+
+            # With max_concurrent_requests=1, should never exceed 1
+            assert (
+                max_concurrent == 1
+            ), f"Expected max 1 concurrent, got {max_concurrent}"
+
+            scout.close()
+
+    @pytest.mark.asyncio
+    async def test_uses_concurrency_when_limit_allows(self):
+        """Scout uses concurrent requests when max_concurrent_requests > 1."""
+        import asyncio
+        import time
+
+        from nba_data_scout.scout import Scout
+
+        with TemporaryDirectory() as tmpdir:
+            # Create config with max_concurrent_requests=3
+            config = create_test_config(
+                output_dir=tmpdir,
+                follow_links=True,
+                max_depth=1,
+                rate_limit_delay=0.0,  # No rate limiting delay
+                max_concurrent_requests=3,  # Allow up to 3 concurrent
+                enable_processor=False,
+                enable_classifier=False,
+            )
+
+            scout = Scout(seed_urls=["https://example.com"], config=config)
+
+            from tests.fakes.fake_engine import FakeEngine
+
+            url_map = {
+                "https://example.com": [
+                    "https://example.com/page1",
+                    "https://example.com/page2",
+                    "https://example.com/page3",
+                    "https://example.com/page4",
+                ]
+            }
+
+            # Track concurrent requests
+            concurrent_count = 0
+            max_concurrent = 0
+            lock = asyncio.Lock()
+
+            class ConcurrencyTrackingEngine(FakeEngine):
+                """FakeEngine that tracks concurrent requests."""
+
+                async def discover(self, url: str) -> None:
+                    """Track concurrent requests during discovery."""
+                    nonlocal concurrent_count, max_concurrent
+
+                    async with lock:
+                        concurrent_count += 1
+                        max_concurrent = max(max_concurrent, concurrent_count)
+
+                    # Simulate I/O delay (100ms)
+                    await asyncio.sleep(0.1)
+                    await super().discover(url)
+
+                    async with lock:
+                        concurrent_count -= 1
+
+            fake_engine = ConcurrencyTrackingEngine(
+                scout.event_log, scout.blob_store, url_map
+            )
+            scout.engine = fake_engine
+
+            from nba_data_scout.inspection.html_url_inspector import HTMLURLInspector
+
+            _ = HTMLURLInspector(scout.event_log, scout.blob_store)
+
+            # Measure time
+            start_time = time.time()
+            await scout.discover()
+            elapsed_time = time.time() - start_time
+
+            # Should have crawled all 5 URLs
+            assert len(fake_engine.discovered_urls) == 5
+
+            # Should actually use concurrency (max_concurrent > 1)
+            assert (
+                max_concurrent > 1
+            ), f"Expected concurrent execution, but max concurrent was {max_concurrent}"
+
+            # With 5 URLs @ 100ms each and max_concurrent=3:
+            # Sequential: 5 * 0.1 = 0.5 seconds
+            # Concurrent: ceiling(5/3) batches * 0.1 = 0.2 seconds
+            # Should be faster than sequential
+            assert elapsed_time < 0.4, (
+                f"Expected concurrent speedup, took {elapsed_time}s "
+                "(>0.4s suggests sequential)"
+            )
 
             scout.close()

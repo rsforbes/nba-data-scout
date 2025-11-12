@@ -20,6 +20,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         max_depth: Maximum crawl depth (0 = seed URLs only, 1 = seed + links, etc.)
         follow_links: Whether to follow discovered links
         rate_limit_delay: Delay in seconds between requests (0 = no delay)
+        max_concurrent_requests: Maximum number of concurrent requests
         output_dir: Directory for event logs and blob storage
         event_log_path: Path to event log file (relative to output_dir)
         blob_store_path: Path to blob storage directory (relative to output_dir)
@@ -34,6 +35,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
     max_depth: int
     follow_links: bool
     rate_limit_delay: float
+    max_concurrent_requests: int
     output_dir: str
     event_log_path: str
     blob_store_path: str
@@ -44,13 +46,16 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
     enable_classifier: bool
     registry: Dict[str, Dict[str, str]]
 
-    def __post_init__(self):
+    def __post_init__(self):  # pylint: disable=too-many-branches
         """Validate configuration."""
         if self.max_depth < 0:
             raise ValueError("max_depth must be >= 0")
 
         if self.rate_limit_delay < 0:
             raise ValueError("rate_limit_delay must be >= 0")
+
+        if self.max_concurrent_requests < 1:
+            raise ValueError("max_concurrent_requests must be >= 1")
 
         # Validate engine against registry (if registry is loaded)
         if self.registry and "engines" in self.registry:
@@ -151,6 +156,9 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
             "rate_limit_delay": yaml_config.get("discovery", {}).get(
                 "rate_limit_delay", 1.0
             ),
+            "max_concurrent_requests": yaml_config.get("discovery", {}).get(
+                "max_concurrent_requests", 5
+            ),
             "output_dir": yaml_config.get("storage", {}).get(
                 "output_dir", "./scout_output"
             ),
@@ -189,6 +197,7 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         - SCOUT_MAX_DEPTH
         - SCOUT_FOLLOW_LINKS
         - SCOUT_RATE_LIMIT_DELAY
+        - SCOUT_MAX_CONCURRENT_REQUESTS
         - SCOUT_ENABLE_CLASSIFIER
 
         Args:
@@ -224,6 +233,11 @@ class ScoutConfig:  # pylint: disable=too-many-instance-attributes
         if os.getenv("SCOUT_RATE_LIMIT_DELAY"):
             config_data["rate_limit_delay"] = float(
                 os.getenv("SCOUT_RATE_LIMIT_DELAY", "1.0")
+            )
+
+        if os.getenv("SCOUT_MAX_CONCURRENT_REQUESTS"):
+            config_data["max_concurrent_requests"] = int(
+                os.getenv("SCOUT_MAX_CONCURRENT_REQUESTS", "5")
             )
 
         if os.getenv("SCOUT_ENABLE_CLASSIFIER"):

@@ -206,9 +206,24 @@ class Scout:
         """Discover data sources from seed URLs.
 
         Crawls seed URLs and optionally follows links based on config.
-        Respects rate_limit_delay between requests.
+        Respects rate_limit_delay and max_concurrent_requests.
         """
         import asyncio
+
+        # Create semaphore for concurrent request limiting
+        semaphore = asyncio.Semaphore(self.config.max_concurrent_requests)
+
+        async def _crawl_with_semaphore(url: str, delay: float = 0) -> None:
+            """Crawl a URL with semaphore and rate limiting.
+
+            Args:
+                url: URL to crawl
+                delay: Delay in seconds before starting request
+            """
+            if delay > 0:
+                await asyncio.sleep(delay)
+            async with semaphore:
+                await self.engine.discover(url)
 
         # Initialize seed URLs at depth 0
         for url in self.seed_urls:
@@ -229,21 +244,40 @@ class Scout:
         await self.engine.start()
 
         try:
-            # Crawl seed URLs
+            # Crawl seed URLs concurrently
+            seed_tasks = []
             for i, url in enumerate(self.seed_urls):
-                # Add delay before requests (except the first one)
-                if i > 0 and self.config.rate_limit_delay > 0:
-                    await asyncio.sleep(self.config.rate_limit_delay)
-                await self.engine.discover(url)
+                # Add delay before each request (except first)
+                delay = self.config.rate_limit_delay if i > 0 else 0
+                task = asyncio.create_task(_crawl_with_semaphore(url, delay * i))
+                seed_tasks.append(task)
 
-            # Follow links (if enabled)
+            await asyncio.gather(*seed_tasks)
+
+            # Follow links concurrently (if enabled)
             if self.config.follow_links:
-                while self.crawl_state.crawl_queue:
-                    url = self.crawl_state.crawl_queue.pop(0)
-                    # Add delay before each followed link
-                    if self.config.rate_limit_delay > 0:
-                        await asyncio.sleep(self.config.rate_limit_delay)
-                    await self.engine.discover(url)
+                tasks = set()
+                request_count = len(
+                    self.seed_urls
+                )  # Track total requests for rate limiting
+
+                while self.crawl_state.crawl_queue or tasks:
+                    # Spawn tasks for all queued URLs
+                    while self.crawl_state.crawl_queue:
+                        url = self.crawl_state.crawl_queue.pop(0)
+                        # Add delay based on request count
+                        delay = self.config.rate_limit_delay if request_count > 0 else 0
+                        task = asyncio.create_task(
+                            _crawl_with_semaphore(url, delay * request_count)
+                        )
+                        tasks.add(task)
+                        request_count += 1
+
+                    # Wait for at least one task to complete (or all if queue is empty)
+                    if tasks:
+                        _, tasks = await asyncio.wait(
+                            tasks, return_when=asyncio.FIRST_COMPLETED
+                        )
 
         finally:
             await self.engine.stop()
